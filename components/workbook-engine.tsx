@@ -32,6 +32,7 @@ export function WorkbookEngine({ workbook, selected }: { workbook: Workbook; sel
     <div className="panel progress-row">
       <p>{finished} of {modules.length} modules complete</p>
       <Meter label="Module completion" percent={Math.round(finished / modules.length * 100)} />
+      {book.slug === 'holiday-boundaries-toolkit' && <a className="text-button" href={studioPath('/workbook-pdf/' + book.slug + '?edition=print')}>Download printable toolkit (PDF)</a>}
       <a className="text-button" href={studioPath('/workbook-pdf/' + book.slug)}><Download size={16} aria-hidden /> Download my responses (PDF)</a>
     </div>
     <div className="module-layout">

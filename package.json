@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:db": "supabase test db",
-    "test:auth": "playwright test --config playwright.auth.config.ts"
+    "test:auth": "playwright test --config playwright.auth.config.ts",
+    "prebuild": "node scripts/verify-live-checkout.mjs"
   },
   "repository": {
     "type": "git",
