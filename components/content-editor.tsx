@@ -34,7 +34,7 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
     if (!builder || !builder.lessons.length) notFound();
     return <WorkbookEngine previewHref={base} selected={query.module} workbook={{
       book: { ...builder.book, ...builder.settings, sample: false },
-      modules: builder.lessons.map(item => ({ id: item.id, content: item.content, revision: item.edit_version, answers: {}, completed: false, updatedAt: undefined })),
+      modules: builder.lessons.map(item => ({ id: item.id, content: item.content, revision: item.edit_version, answers: {}, writeVersion: 0, completed: false, updatedAt: undefined })),
     }} />;
   }
 
@@ -92,7 +92,7 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
             </li>)}</ul>
           </div>)}
           {!archived && <Link className="primary" href={base + '&module=new'}>{course ? 'New lesson' : 'New module'}</Link>}
-          {published && !archived && book.course_visibility !== 'unpublished' && <p><Link className="text-button" href={'/workbooks/' + book.slug}>Open published {course ? 'course' : 'workbook'}</Link></p>}
+          {published && !archived && book.course_visibility !== 'unpublished' && <p><Link className="text-button" href={'/workbooks/' + book.slug + (course ? '?module=' + drafts.find(item => item.revision > 0)?.id : '')}>Open published {course ? 'course' : 'workbook'}</Link></p>}
         </section>
         </div>
         <div className="stack">

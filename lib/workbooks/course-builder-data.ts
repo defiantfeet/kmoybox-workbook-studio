@@ -23,7 +23,7 @@ export async function courseBuilder(slug: string, existing?: Awaited<ReturnType<
     const progress = state.progress.filter(item => lessons.some(lesson => lesson.id === item.module_id));
     const live = lessons.filter(item => item.revision > 0);
     stats = {
-      enrolled: Number(progress.length > 0),
+      enrolled: Number(Boolean(state.learning?.[slug]) || progress.length > 0 || Boolean(state.exerciseAttempts?.some(item => item.course_slug === slug))),
       completed: Number(live.length > 0 && live.every(lesson => progress.some(item =>
         item.module_id === lesson.id && item.completed && item.revision === lesson.revision))),
     };

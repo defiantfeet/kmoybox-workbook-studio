@@ -75,7 +75,7 @@ export function CourseBuilderControls({ data, base }: { data: Builder; base: str
     <section aria-labelledby="course-stats">
       <h3 id="course-stats">Course statistics</h3>
       <p>{stats.enrolled} enrolled · {stats.completed} completed</p>
-      <p className="muted">Enrollment counts members with a paid purchase or saved lesson activity. Completion counts members who completed every current lesson revision.</p>
+      <p className="muted">Enrollment counts members who enrolled, purchased, or saved course activity. Completion counts members who completed every current lesson revision.</p>
     </section>
   </section>;
 }

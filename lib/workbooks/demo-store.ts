@@ -11,6 +11,7 @@ import type { ExerciseAttempt } from './exercise-schema';
 import type { CourseBuilderState, CourseRelease } from './course-builder-model';
 
 export type DemoState = { books: (WorkbookRecord & { demoPrice?: number })[];
+  learning?: Record<string, { last_lesson_id: string | null; last_visited_at: string | null; enrolled_at?: string }>;
   exerciseAttempts?: ExerciseAttempt[];
   builders?: Record<string, CourseBuilderState & { release?: CourseRelease }>;
   covers?: Record<string, { mime: string; image: string; slug: string }>; modules: ModuleRecord[]; progress: ModuleProgress[]; journal?: Journal[]; goals?: Goal[]; milestones?: Milestone[]; activity?: GoalActivity[]; legacyAnswers?: Answer[] };

@@ -131,7 +131,7 @@ Statistics count distinct members with a paid purchase or saved lesson activity.
 
 ### Course exercises and private autosave
 
-The Apply section of a published lesson opens a course-scoped activity and provides a return link to the originating lesson. Course variants reuse the Personal Growth tools' controls and templates. Standalone histories, journals, goals, and reminders keep their existing data and behavior. Existing workbook response forms and lesson completion rules stay in place.
+The Apply section of a published lesson opens a course-scoped activity and provides a return link to the originating lesson. Course variants reuse the Personal Growth tools' controls and templates. Standalone histories, journals, goals, and reminders keep their existing data and behavior. Standalone workbook response forms and existing lesson completion rules stay in place.
 
 To attach an additional activity, open a lesson in the Course Builder and use **Custom exercises → Import exercise definitions (JSON)**. The import accepts an array of definitions with a UUID `id`, `title`, optional `instructions`, and a `fields` array. Each field has a stable string `id`, `label`, and `kind`. Use `short`, `journal`, `multiple`, `rating`, `table`, `ranking`, or `plan`. Multiple-selection and ranking fields take `options` with IDs and labels and a selection `limit`. Rating fields take `min` and `max`. Tables take a `columns` array. Use a fresh ID for a new exercise instance, and keep the ID when updating the same exercise. For example:
 
@@ -149,3 +149,9 @@ To attach an additional activity, open a lesson in the Course Builder and use **
 ```
 
 Autosave validates the live lesson and checks the saved version before every write. Saved exercises reopen from the database and are included in the member's personal data export and reset. With the existing `STUDIO_AUTH_SECRET` configured and Web Crypto available, unsent changes use encrypted same-tab session storage for recovery across reloads for up to 24 hours. When another tab has saved a newer version, the learner can download the unsaved copy and reload the server version. The rollback disables further writes by the feature while retaining attempts and their export/reset support.
+
+### Customer course experience
+
+Published course cards open an overview with the course cover, ordered curriculum, objectives, and enrollment. The overview exposes curriculum metadata for paid courses and keeps full lesson content behind the existing purchase check. Free courses enroll in Studio. Paid courses still use existing Stripe Test Checkout. The Studio banner links to **My Workbooks**, where learners can resume courses and see progress. Opening a lesson through a valid deep link records a visit even when the learner leaves its exercises blank.
+
+Lessons are self-paced. The reader autosaves private lesson responses and rejects stale writes. Its Apply section embeds the existing course-scoped Growth activities, which retain their separate saves and recovery behavior. The course progress page uses completion for current published lesson revisions and keeps completed lessons available to revisit. Personal data export and reset include enrollment and resume records.

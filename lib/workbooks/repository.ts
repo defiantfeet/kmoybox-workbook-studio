@@ -61,7 +61,7 @@ export async function publishedWorkbook(slug: string) {
     modules = data.engine_modules;
     if (!modules.length) return null;
     const { data: rows, error: responseError } = await client.from('engine_progress')
-      .select('module_id,revision,answers,completed,updated_at').eq('user_id', user.id).in('module_id', modules.map(item => item.id));
+      .select('module_id,revision,write_version,answers,completed,updated_at').eq('user_id', user.id).in('module_id', modules.map(item => item.id));
     if (responseError) throw new Error('Saved workbook responses could not load.');
     responses = rows ?? [];
   }
@@ -70,7 +70,7 @@ export async function publishedWorkbook(slug: string) {
     book,
     modules: ordered(modules).map(item => {
       const saved = responses.find(response => response.module_id === item.id);
-      return { ...item, answers: saved?.answers ?? {}, updatedAt: saved?.updated_at, completed: !!saved?.completed && saved.revision === item.revision };
+      return { ...item, answers: saved?.answers ?? {}, writeVersion: saved?.write_version ?? (saved ? 1 : 0), updatedAt: saved?.updated_at, completed: !!saved?.completed && saved.revision === item.revision };
     }),
   };
 }

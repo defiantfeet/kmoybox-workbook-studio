@@ -26,7 +26,7 @@ export function WorkbookOfferCard({ book }: { book: WorkbookOffer }) {
     <p>{book.course?.subtitle ?? book.summary}</p>
     {book.course && <p className="muted">{book.course.category && book.course.category + ' · '}{book.course.durationDays} days · {book.course.difficulty}</p>}
     <p className="workbook-price">{offerPrice(book)}{book.owned && ' · Purchased'}</p>
-    <Link className="text-button" href={'/workbooks/' + book.slug}>
+    <Link className="text-button" href={'/workbooks/' + book.slug + (book.course ? '?overview=1' : '')}>
       {book.unlocked ? 'Open ' : 'View '}{book.title} <ArrowRight size={15} aria-hidden />
     </Link>
   </article>;

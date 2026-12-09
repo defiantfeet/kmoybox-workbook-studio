@@ -74,7 +74,7 @@ export type ModuleRecord = {
 };
 export type GoalAnswer = { goal: string; step: string; date: string };
 export type AnswerValue = string | GoalAnswer;
-export type ModuleProgress = { module_id: string; revision: number; answers: Record<string, AnswerValue>; completed: boolean; updated_at: string };
+export type ModuleProgress = { module_id: string; revision: number; write_version?: number; answers: Record<string, AnswerValue>; completed: boolean; updated_at: string };
 
 export function ordered<T extends { id: string; content: ModuleContent }>(items: T[]) {
   return [...items].sort((a, b) => a.content.chapterOrder - b.content.chapterOrder

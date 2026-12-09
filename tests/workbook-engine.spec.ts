@@ -129,8 +129,9 @@ test('keeps course drafts private and tracks published lessons independently', a
   await expect(page.getByRole('status').filter({ hasText: 'Course published.' })).toBeVisible();
   await page.getByRole('link', { name: 'Open published course' }).click();
   const outline = page.getByRole('navigation', { name: 'Course modules' });
-  await expect(outline.getByRole('heading')).toHaveCount(7);
-  await expect(outline.getByRole('link')).toHaveCount(21);
+  await expect(outline.locator('summary')).toHaveCount(7);
+  await expect(outline.locator('a')).toHaveCount(21);
+  await expect(outline.getByRole('link')).toHaveCount(3);
   await expect(page.getByRole('heading', { name: firstLesson })).toBeVisible();
 
   const privateAnswer = 'I used to think I had to have every answer.';

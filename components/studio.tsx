@@ -27,8 +27,8 @@ export function Shell({ current, name, sample, children }: { current: string; na
       <div className="side-bottom"><p>Keep Me Out<br />of Your Box.</p><span>A SPACE OF YOUR OWN</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><span>{pages.find(page => page.key === current)?.title ?? (current === 'progress' ? 'Progress' : current === 'content-editor' ? 'Content Editor' : current === 'purchases' ? 'Purchase history' : 'My Library')}</span>
-        <div className="account">{sample && <small>Sample content</small>}<Link href="/account" className="avatar" aria-label="Open account">{name[0]?.toUpperCase() || 'K'}</Link></div>
+      <header className="topbar"><span>{pages.find(page => page.key === current)?.title ?? (current === 'progress' ? 'Progress' : current === 'content-editor' ? 'Content Editor' : current === 'purchases' ? 'Purchase history' : current === 'my-workbooks' ? 'My Workbooks' : 'My Library')}</span>
+        <div className="account"><Link className="text-button my-workbooks-link" aria-current={current === 'my-workbooks' ? 'page' : undefined} href="/my-workbooks" prefetch={false}><BookOpen size={16} aria-hidden /> My Workbooks</Link>{sample && <small>Sample content</small>}<Link href="/account" className="avatar" aria-label="Open account">{name[0]?.toUpperCase() || 'K'}</Link></div>
       </header>
       <main id="main" tabIndex={-1} className="content">{current === 'becoming' && !sample && <ReminderCenter />}{children}</main>
     </div>

@@ -80,7 +80,7 @@ export async function deletePersonalActivity(_: ActionState, form: FormData): Pr
   if (demo) {
     await changeDemoWorkbooks(state => {
       state.journal = []; state.goals = []; state.milestones = []; state.activity = [];
-      state.legacyAnswers = []; state.progress = []; state.exerciseAttempts = [];
+      state.legacyAnswers = []; state.progress = []; state.exerciseAttempts = []; state.learning = {};
     });
     const jar = await cookies();
     ['studio-journal', 'studio-goals', 'studio-answers'].forEach(key => jar.delete(key));

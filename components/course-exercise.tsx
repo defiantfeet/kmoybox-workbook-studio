@@ -7,7 +7,7 @@ import { useExerciseAutosave } from './course-exercise-autosave';
 
 export function CourseExercise({ target, fields, initial, initialVersion, recoveryKey, tool, back }: {
   target: Parameters<typeof useExerciseAutosave>[0]['target']; fields: ExerciseField[]; initial: ExerciseAnswers;
-  initialVersion: number; recoveryKey?: string; tool?: string; back: string;
+  initialVersion: number; recoveryKey?: string; tool?: string; back?: string;
 }) {
   const autosave = useExerciseAutosave({ target, fields, initial, initialVersion, recoveryKey });
   const { status } = autosave;
@@ -36,7 +36,7 @@ export function CourseExercise({ target, fields, initial, initialVersion, recove
       {autosave.hasConflictedRecovery && <button type="button" className="secondary" onClick={autosave.discardRecovered}>Keep saved version</button>}
       {status === 'conflict' && !autosave.hasConflictedRecovery && <button type="button" className="secondary"
         onClick={() => window.location.reload()}>Reload saved responses</button>}
-      <Link className="secondary" href={back} onClick={() => void autosave.save()}>Return to lesson</Link>
+      {back && <Link className="secondary" href={back} onClick={() => void autosave.save()}>Return to lesson</Link>}
     </div>
   </section>;
 }

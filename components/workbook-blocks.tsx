@@ -1,13 +1,15 @@
 import { RichText } from './rich-text';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { lessonActivities } from '../lib/workbooks/course-tool-catalog';
 import { findModule } from '../lib/becoming/catalog';
 import type { AnswerValue, Block, ModuleContent } from '../lib/workbooks/schema';
 
-export function WorkbookBlocks({ content, answers = {}, activityHref }: {
+export function WorkbookBlocks({ content, answers = {}, activityHref, embedded }: {
   content: ModuleContent;
   answers?: Record<string, AnswerValue>;
   activityHref?: string;
+  embedded?: ReactNode;
 }) {
   function renderBlock(block: Block) {
     const answer = answers[block.id];
@@ -63,6 +65,7 @@ export function WorkbookBlocks({ content, answers = {}, activityHref }: {
         <Link className="text-button" href={'/becoming/' + tool.slug} target="_blank" rel="noopener noreferrer">
           Open {tool.title} (new tab)
         </Link>}
+      {embedded}
     </section>}
     <section className="module-blocks">
       <h3>Reflect</h3>
