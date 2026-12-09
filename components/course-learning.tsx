@@ -8,6 +8,8 @@ import { Heading, Meter } from './studio';
 import { StudioForm } from './forms';
 import { CourseCover } from './course-cover';
 
+const completionDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/Los_Angeles' });
+
 export function coursePath(slug: string) { return '/workbooks/' + slug; }
 
 export function coursePercentage(done: number, total: number) {
@@ -34,8 +36,8 @@ export function CourseCurriculum({ lessons, path, selected, title = 'Course curr
         <ul>{items.map(item => <li key={item.id}>
           {path ? <Link className="course-outline-row" href={path + '?module=' + item.id} aria-current={item.id === selected ? 'page' : undefined}>
             <span className="course-lesson-icon" data-complete={item.completed || undefined} aria-hidden>{item.completed ? <Check size={13} /> : <BookOpen size={13} />}</span>
-            <span><strong>{item.title}</strong><small>{item.completed ? 'Complete' : item.started ? 'In progress' : 'Ready to start'}</small></span>
-          </Link> : <div className="course-outline-row"><span><strong>{item.title}</strong><small>{item.minutes} min</small></span></div>}
+            <span><strong>{item.title}</strong><small>{item.completed ? 'Complete' : item.started ? 'In progress' : 'Ready to start'}{item.required === false && ' · Optional'}</small></span>
+          </Link> : <div className="course-outline-row"><span><strong>{item.title}</strong><small>{item.minutes} min{item.required === false && ' · Optional'}</small></span></div>}
         </li>)}</ul>
       </details>;
     })}
@@ -68,7 +70,7 @@ export function CourseLanding({ book, outline, enrolled }: {
       <p>{book.summary}</p>
       <p className="course-facts">{book.course?.durationDays} days · {outline.length} lessons · {book.course?.difficulty} · Self-paced</p>
       {enrolled ? <div className="actions">
-        <Link className="primary" href={continuePath}>{enrolled.completed_count === enrolled.lesson_count ? 'Revisit course' : 'Continue course'} <ArrowRight size={16} aria-hidden /></Link>
+        <Link className="primary" href={continuePath}>{enrolled.lesson_count > 0 && enrolled.completed_count === enrolled.lesson_count ? 'Revisit course' : 'Continue course'} <ArrowRight size={16} aria-hidden /></Link>
         <Link className="secondary" href={path + '?completion=1'}>View progress</Link>
       </div> : book.unlocked ? <StudioForm action={enrollCourse.bind(null, book.slug)}>
         <button className="primary">Enroll in course <ArrowRight size={16} aria-hidden /></button>
@@ -88,16 +90,18 @@ export function CourseLanding({ book, outline, enrolled }: {
   </div>;
 }
 
-export function CourseCompletion({ book, lessons, resume }: { book: WorkbookRecord; lessons: CourseOutlineLesson[]; resume: string }) {
-  const finished = lessons.filter(item => item.completed).length;
-  const complete = finished === lessons.length;
+export function CourseCompletion({ book, lessons, resume, completedAt }: { book: WorkbookRecord; lessons: CourseOutlineLesson[]; resume: string; completedAt?: string | null }) {
+  const required = lessons.filter(item => item.required !== false);
+  const finished = required.filter(item => item.completed).length;
+  const complete = required.length > 0 && finished === required.length;
   const path = coursePath(book.slug);
   return <div className="course-experience stack">
     <Link href="/my-workbooks" prefetch={false} className="text-button back"><ArrowLeft size={16} aria-hidden /> My Workbooks</Link>
     <CourseBanner book={book}>
       <h2>{complete ? 'Course complete' : 'Course progress'}</h2>
-      <p>{finished} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'} complete</p>
-      <Meter label="Course completion" percent={coursePercentage(finished, lessons.length)} />
+      <p>{finished} of {required.length} {required.length === 1 ? 'lesson' : 'lessons'} complete{required.length !== lessons.length && ' · Required lessons only'}</p>
+      <Meter label="Course completion" percent={coursePercentage(finished, required.length)} />
+      {complete && completedAt && <p>Completed <time dateTime={completedAt}>{completionDate.format(new Date(completedAt))}</time></p>}
       <Link className="primary" href={path + '?module=' + resume}>{complete ? 'Revisit your lessons' : 'Continue learning'} <ArrowRight size={16} aria-hidden /></Link>
     </CourseBanner>
     <CourseCurriculum lessons={lessons} progress path={path} />
@@ -111,13 +115,15 @@ export function MyWorkbooks({ courses }: { courses: (CourseProgress & { book: Wo
     <section className="dashboard-section" aria-labelledby="enrolled-courses">
       <div className="section-head"><h2 id="enrolled-courses">Enrolled courses</h2></div>
       {!courses.length ? <p className="panel empty">Your courses will appear here after you enroll.</p> : <div className="product-grid course-dashboard-grid">
-        {courses.map(({ book, lesson_count: total, completed_count: done, last_lesson_id: last }) => {
+        {courses.map(({ book, lesson_count: total, completed_count: done, last_lesson_id: last, completed_at: completedAt }) => {
           const path = coursePath(book.slug);
-          const label = done === total ? 'Revisit course' : last || done ? 'Resume course' : 'Start course';
+          const complete = total > 0 && done === total;
+          const label = complete ? 'Revisit course' : last || done ? 'Resume course' : 'Start course';
           return <article className="panel form-panel stack" key={book.slug}>
             <CourseCover coverId={book.course?.coverId} fallback />
             <h3>{book.title}</h3>
-            <p>{done === total ? 'Course complete · ' : ''}{done} of {total} {total === 1 ? 'lesson' : 'lessons'} complete</p>
+            <p>{complete ? 'Course complete · ' : ''}{done} of {total} {total === 1 ? 'lesson' : 'lessons'} complete</p>
+            {complete && completedAt && <p>Completed <time dateTime={completedAt}>{completionDate.format(new Date(completedAt))}</time></p>}
             <Meter label={book.title + ' completion'} percent={coursePercentage(done, total)} />
             <div className="actions">
               <Link className="primary" href={path + (last ? '?module=' + last : '?learn=1')} aria-label={label + ': ' + book.title}>{label}</Link>

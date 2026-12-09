@@ -19,6 +19,7 @@ export type ExerciseField = z.infer<typeof exerciseField>;
 
 export const activitySchema = z.object({
   id: z.uuid().transform(value => value.toLowerCase()), title: label, instructions: z.string().trim().max(3000).optional(),
+  assessment: z.boolean().optional(),
   fields: z.array(exerciseField).min(1).max(20).refine(fields => new Set(fields.map(field => field.id)).size === fields.length,
     'Field IDs must be unique.'),
 });
@@ -33,7 +34,8 @@ export type ExerciseRow = z.infer<typeof row>;
 export type ExerciseValue = string | number | string[] | ExerciseRow[] | ExercisePlan;
 export type ExerciseAnswers = Record<string, ExerciseValue>;
 export type ExerciseAttempt = {
-  course_slug: string; lesson_id: string; exercise_key: string; answers: ExerciseAnswers; version: number; updated_at?: string;
+  course_slug: string; lesson_id: string; exercise_key: string; answers: ExerciseAnswers; version: number;
+  updated_at?: string; completed_at?: string | null; completed_revision?: number | null;
 };
 
 function valueSchema(field: ExerciseField) {
@@ -67,4 +69,12 @@ export function exerciseAnswers(fields: ExerciseField[], raw: unknown, restore =
   }
   if (new TextEncoder().encode(JSON.stringify(answers)).length > 120_000) return null;
   return answers;
+}
+
+export function hasExerciseResponse(value: unknown): boolean {
+  if (typeof value === 'string') return Boolean(value.trim());
+  if (typeof value === 'number' || value === true) return true;
+  if (Array.isArray(value)) return value.some(hasExerciseResponse);
+  return !!value && typeof value === 'object' && Object.entries(value)
+    .some(([key, item]) => key !== 'id' && hasExerciseResponse(item));
 }

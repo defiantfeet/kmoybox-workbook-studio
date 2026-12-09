@@ -141,6 +141,8 @@ export function ModuleEditor({ slug, id, version, initial, course, groups }: {
           <label>{course ? 'Lesson order' : 'Module order'}<input type="number" min={1} max={999} required value={content.order || ''} onChange={event => patch('order', Number(event.target.value))} /></label>
         </div>
         {lesson && <div className="editor-fields">
+          <label><input type="checkbox" checked={lesson.required !== false}
+            onChange={event => patch('courseLesson', { ...lesson, required: event.target.checked })} /> Required for course completion</label>
           <label>Learning objective<textarea required maxLength={500} rows={2} value={lesson.objective}
             onChange={event => patch('courseLesson', { ...lesson, objective: event.target.value })} /></label>
           <label>Estimated minutes<input type="number" required min={1} max={180} value={lesson.durationMinutes || ''}

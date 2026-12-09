@@ -51,16 +51,18 @@ async function readRecovery({ key, name }: RecoveryStore) {
   return decoded.data;
 }
 
-export function useExerciseAutosave({ target, fields, initial, initialVersion, recoveryKey }: {
-  target: Target; fields: ExerciseField[]; initial: ExerciseAnswers; initialVersion: number; recoveryKey?: string;
+export function useExerciseAutosave({ target, fields, initial, initialVersion, recoveryKey, initialCompleted, initialAssessmentCount }: {
+  target: Target; fields: ExerciseField[]; initial: ExerciseAnswers; initialVersion: number; recoveryKey?: string; initialCompleted: boolean; initialAssessmentCount: number;
 }) {
   const [answers, setAnswers] = useState(initial);
   const [status, setStatus] = useState<Status>('loading');
   const [draftAvailable, setDraftAvailable] = useState(false);
+  const [completed, setCompleted] = useState(initialCompleted);
+  const [assessmentCount, setAssessmentCount] = useState(initialAssessmentCount);
   const [recoveryError, setRecoveryError] = useState(false);
   const state = useRef({
     latest: initial, saved: serialized(initial), version: initialVersion, busy: false, blocked: false,
-    ready: false, ticket: 0, store: undefined as RecoveryStore | undefined,
+    ready: false, ticket: 0, submission: undefined as { id: string; signature: string } | undefined, store: undefined as RecoveryStore | undefined,
     conflicted: undefined as Record<string, unknown> | undefined,
   });
   const { slug, lessonId, key, revision } = target;
@@ -88,23 +90,32 @@ export function useExerciseAutosave({ target, fields, initial, initialVersion, r
     }
   }, [revision]);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (submit = false) => {
     const current = state.current;
     clearTimeout(timer.current);
-    if (!current.ready || current.busy || current.blocked || serialized(current.latest) === current.saved) return;
+    if (!current.ready || current.busy || current.blocked || (!submit && serialized(current.latest) === current.saved)) return;
     current.busy = true;
     setStatus('saving');
     try {
-      while (serialized(current.latest) !== current.saved) {
+      let submitting = submit;
+      while (submitting || serialized(current.latest) !== current.saved) {
         const sent = current.latest;
-        const result = await saveCourseExercise({ slug, lessonId, key, revision }, current.version, sent);
+        const signature = serialized(sent);
+        if (submitting && current.submission?.signature !== signature) current.submission = { id: crypto.randomUUID(), signature };
+        const result = await saveCourseExercise({ slug, lessonId, key, revision }, current.version, sent,
+          submitting ? current.submission?.id : undefined);
         if (result.status !== 'saved') {
           if (result.status === 'conflict' || result.status === 'changed' || result.status === 'unavailable') current.blocked = true;
           setStatus(result.status);
           return;
         }
+        if (result.completed !== undefined) setCompleted(result.completed);
+        else if (signature !== current.saved) setCompleted(false);
+        if (typeof result.assessmentCount === 'number') setAssessmentCount(result.assessmentCount);
+        if (submitting) current.submission = undefined;
+        submitting = false;
         current.version = result.version;
-        current.saved = serialized(sent);
+        current.saved = signature;
         void persist();
       }
       setDraftAvailable(false);
@@ -201,7 +212,7 @@ export function useExerciseAutosave({ target, fields, initial, initialVersion, r
     setStatus('ready');
   }
 
-  return { answers, status, draftAvailable, recoveryError, edit, save, downloadDraft, discardRecovered,
+  return { answers, status, completed, assessmentCount, draftAvailable, recoveryError, edit, save, downloadDraft, discardRecovered,
     hasConflictedRecovery: Boolean(state.current.conflicted),
   };
 }

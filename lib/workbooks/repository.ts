@@ -54,7 +54,7 @@ export async function publishedWorkbook(slug: string) {
     if (access.error) throw new Error('Workbook access could not be checked.');
     if (access.data !== true) return null;
     const { data, error } = await client.from('engine_workbooks')
-      .select('slug,title,summary,sample,course,engine_modules(id,content,revision)').eq('slug', slug).maybeSingle();
+      .select('slug,title,summary,sample,course,engine_modules!engine_modules_workbook_slug_fkey(id,content,revision)').eq('slug', slug).maybeSingle();
     if (error) throw new Error('The workbook could not load.');
     if (!data || data.sample) return null;
     book = data;
@@ -115,7 +115,7 @@ export async function completedEngineCounts() {
   } else {
     const { client, user } = await account();
     const { data, error } = await client.from('engine_progress')
-      .select('revision,engine_modules!inner(revision,engine_workbooks!inner(course))')
+      .select('revision,engine_modules!inner(revision,engine_workbooks!engine_modules_workbook_slug_fkey!inner(course))')
       .eq('user_id', user.id).eq('completed', true);
     if (error) throw new Error('Workbook progress could not load.');
     for (const item of data ?? []) {

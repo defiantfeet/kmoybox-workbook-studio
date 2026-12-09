@@ -7,12 +7,14 @@ import { moduleSchema, type ModuleProgress, type ModuleRecord, type WorkbookReco
 
 import { beyondTheBoxDraft } from './course-draft';
 
-import type { ExerciseAttempt } from './exercise-schema';
+import type { ExerciseAnswers, ExerciseAttempt } from './exercise-schema';
 import type { CourseBuilderState, CourseRelease } from './course-builder-model';
 
 export type DemoState = { books: (WorkbookRecord & { demoPrice?: number })[];
-  learning?: Record<string, { last_lesson_id: string | null; last_visited_at: string | null; enrolled_at?: string }>;
+  learning?: Record<string, { last_lesson_id: string | null; last_visited_at: string | null; enrolled_at?: string; completed_at?: string | null }>;
   exerciseAttempts?: ExerciseAttempt[];
+  assessmentAttempts?: { course_slug: string; lesson_id: string; exercise_key: string; submission_id: string;
+    lesson_revision: number; answers: ExerciseAnswers; submitted_at: string }[];
   builders?: Record<string, CourseBuilderState & { release?: CourseRelease }>;
   covers?: Record<string, { mime: string; image: string; slug: string }>; modules: ModuleRecord[]; progress: ModuleProgress[]; journal?: Journal[]; goals?: Goal[]; milestones?: Milestone[]; activity?: GoalActivity[]; legacyAnswers?: Answer[] };
 
@@ -99,4 +101,16 @@ export function applyDemoCourseRelease(state: DemoState, slug: string, release: 
     item.published = lesson.content;
     item.revision = lesson.revision;
   }
+  refreshDemoCourseCompletion(state, slug);
+
+}
+
+export function refreshDemoCourseCompletion(state: DemoState, slug: string) {
+  const record = state.learning?.[slug];
+  if (!record) return;
+  const required = state.modules.filter(item => item.workbook_slug === slug && item.published
+    && item.published.courseLesson?.required !== false);
+  const complete = required.length > 0 && required.every(lesson => state.progress.some(item =>
+    item.module_id === lesson.id && item.completed && item.revision === lesson.revision));
+  record.completed_at = complete ? record.completed_at ?? new Date().toISOString() : null;
 }

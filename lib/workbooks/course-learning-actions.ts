@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ActionState } from '../actions';
 import { demo, supabase } from '../session';
-import { changeDemoWorkbooks } from './demo-store';
+import { changeDemoWorkbooks, refreshDemoCourseCompletion } from './demo-store';
 import { publishedWorkbook, syncCourseReleases } from './repository';
 import { readAnswers, slugSchema } from './schema';
 import { recordCourseVisit } from './course-visit';
@@ -43,9 +43,14 @@ export async function autosaveCourseLesson(
         return { status: 'saved', completed, version: savedVersion, needsAnswers: complete && !completed };
       }
       if (savedVersion !== version) return { status: 'conflict' };
+      const now = new Date().toISOString();
       state.progress = [...state.progress.filter(item => item.module_id !== lesson), {
-        module_id: lesson, revision, answers: parsed.answers, completed, write_version: savedVersion + 1, updated_at: new Date().toISOString(),
+        module_id: lesson, revision, answers: parsed.answers, completed, write_version: savedVersion + 1, updated_at: now,
+        completed_at: completed ? (previous?.completed && previous.revision === revision ? previous.completed_at ?? previous.updated_at : now) : null,
       }];
+      const learning = state.learning ??= {};
+      learning[slug] ??= { last_lesson_id: null, last_visited_at: null, enrolled_at: now };
+      refreshDemoCourseCompletion(state, slug);
       return { status: 'saved', completed, version: savedVersion + 1, needsAnswers: complete && !completed,
         completionChanged: completed !== Boolean(previous?.completed && previous.revision === revision) };
     });

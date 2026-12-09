@@ -8,9 +8,9 @@ import { ordered, type WorkbookOffer } from './schema';
 
 export type CourseOutlineLesson = {
   id: string; chapter: string; chapter_order: number; lesson_order: number; title: string;
-  objective: string; minutes: number; completed?: boolean; started?: boolean;
+  objective: string; minutes: number; required?: boolean; completed?: boolean; started?: boolean;
 };
-export type CourseProgress = { slug: string; lesson_count: number; completed_count: number; last_lesson_id: string | null };
+export type CourseProgress = { slug: string; lesson_count: number; completed_count: number; last_lesson_id: string | null; completed_at?: string | null };
 
 export async function courseOutline(book: WorkbookOffer): Promise<CourseOutlineLesson[]> {
   if (demo) {
@@ -18,7 +18,7 @@ export async function courseOutline(book: WorkbookOffer): Promise<CourseOutlineL
     return ordered(modules.flatMap(item => item.workbook_slug === book.slug && item.published
       ? [{ id: item.id, content: item.published }] : [])).flatMap(({ id, content }) => content.courseLesson ? [{
       id, chapter: content.chapter, chapter_order: content.chapterOrder, lesson_order: content.order,
-      title: content.title, objective: content.courseLesson.objective, minutes: content.courseLesson.durationMinutes,
+      title: content.title, objective: content.courseLesson.objective, minutes: content.courseLesson.durationMinutes, required: content.courseLesson.required !== false,
     }] : []);
   }
   const { client } = await account();
@@ -38,11 +38,14 @@ export async function learningProgress(offers?: WorkbookOffer[]) {
       const learning = state.learning?.[book.slug];
       if (!learning && !state.progress.some(item => lessons.some(lesson => lesson.id === item.module_id))
         && !state.exerciseAttempts?.some(item => item.course_slug === book.slug)) return [];
+      const required = lessons.filter(lesson => lesson.published?.courseLesson?.required !== false);
+      const completed = required.flatMap(lesson => state.progress.find(saved => saved.module_id === lesson.id
+        && saved.revision === lesson.revision && saved.completed) ?? []);
+      const lastCompletion = completed.map(item => item.completed_at ?? item.updated_at).sort().at(-1);
       return [{
-        slug: book.slug, lesson_count: lessons.length,
-        completed_count: lessons.filter(lesson => state.progress.some(saved => saved.module_id === lesson.id
-          && saved.revision === lesson.revision && saved.completed)).length,
+        slug: book.slug, lesson_count: required.length, completed_count: completed.length,
         last_lesson_id: learning?.last_lesson_id ?? null,
+        completed_at: required.length && required.length === completed.length ? learning?.completed_at ?? lastCompletion : null,
       }];
     });
   } else {

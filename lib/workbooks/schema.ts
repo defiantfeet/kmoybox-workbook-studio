@@ -27,6 +27,7 @@ export const courseSchema = z.object({
 export type Course = z.infer<typeof courseSchema>;
 
 const courseLessonSchema = z.object({
+  required: z.boolean().optional(),
   objective: z.string().trim().min(1).max(500),
   durationMinutes: z.number().int().min(1).max(180),
   activities: activitiesSchema.optional(),
@@ -74,7 +75,7 @@ export type ModuleRecord = {
 };
 export type GoalAnswer = { goal: string; step: string; date: string };
 export type AnswerValue = string | GoalAnswer;
-export type ModuleProgress = { module_id: string; revision: number; write_version?: number; answers: Record<string, AnswerValue>; completed: boolean; updated_at: string };
+export type ModuleProgress = { module_id: string; revision: number; write_version?: number; completed_at?: string | null; answers: Record<string, AnswerValue>; completed: boolean; updated_at: string };
 
 export function ordered<T extends { id: string; content: ModuleContent }>(items: T[]) {
   return [...items].sort((a, b) => a.content.chapterOrder - b.content.chapterOrder
@@ -82,7 +83,8 @@ export function ordered<T extends { id: string; content: ModuleContent }>(items:
 }
 
 export function courseOutlineValid(lessons: ModuleContent[]) {
-  if (!lessons.length || lessons.some(lesson => !lesson.courseLesson)) return false;
+  if (!lessons.length || lessons.some(lesson => !lesson.courseLesson)
+    || !lessons.some(lesson => lesson.courseLesson?.required !== false)) return false;
   const groups = Map.groupBy(lessons, lesson => lesson.chapterOrder);
   return [...groups.values()].every(group => group.every(lesson => lesson.chapter === group[0].chapter)
     && new Set(group.map(lesson => lesson.order)).size === group.length);

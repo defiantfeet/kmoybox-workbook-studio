@@ -64,7 +64,7 @@ export default async function Page({ params, searchParams }: {
       course = <CourseExercisePage workbook={engineBook} lessonId={query.module} activityKey={query.activity} />;
     } else {
       const resume = resumeCourse(engineBook, enrolled?.last_lesson_id);
-      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} />;
+      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} completedAt={enrolled?.completed_at} />;
       else if (query.module) course = <CourseReader workbook={engineBook} selected={query.module} />;
       else redirect(coursePath(offer.slug) + '?module=' + resume.id);
     }

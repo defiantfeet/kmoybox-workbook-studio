@@ -155,3 +155,13 @@ Autosave validates the live lesson and checks the saved version before every wri
 Published course cards open an overview with the course cover, ordered curriculum, objectives, and enrollment. The overview exposes curriculum metadata for paid courses and keeps full lesson content behind the existing purchase check. Free courses enroll in Studio. Paid courses still use existing Stripe Test Checkout. The Studio banner links to **My Workbooks**, where learners can resume courses and see progress. Opening a lesson through a valid deep link records a visit even when the learner leaves its exercises blank.
 
 Lessons are self-paced. The reader autosaves private lesson responses and rejects stale writes. Its Apply section embeds the existing course-scoped Growth activities, which retain their separate saves and recovery behavior. The course progress page uses completion for current published lesson revisions and keeps completed lessons available to revisit. Personal data export and reset include enrollment and resume records.
+
+### Private course progress
+
+Existing lessons are required by default. Turn off **Required for course completion** in the lesson editor to make a lesson optional. Progress is the number of completed required lessons at their current published revisions divided by the number of required lessons. The completion date is retained while the published requirements are satisfied. For previously completed courses, the migration uses the latest available required-lesson activity timestamp for the initial completion date.
+
+A learner can mark a course exercise complete after entering a response. Editing that response clears the exercise’s completion until the learner marks it complete again. To define an assessment, add `"assessment": true` to an imported custom exercise. Assessment submissions require a response for every field and retain a private snapshot for each submission. Retrying the same submission does not add a duplicate attempt.
+
+**Account → Personal data** offers a workbook-only download and deletion. Deletion clears workbook answers, lesson and exercise completion, and assessment attempts while preserving journals, enrollment, resume history, and purchases. The full personal data export and reset still work across the Studio.
+
+The authenticated isolation test uses two synthetic accounts against a loopback Supabase-compatible backend. Run `npm run test:auth -- auth-tests/private-course-progress.spec.ts` with the app running against the local database and its normal Supabase URL, publishable key, and server-side secret in the test environment.

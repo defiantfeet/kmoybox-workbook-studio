@@ -80,7 +80,7 @@ export async function deletePersonalActivity(_: ActionState, form: FormData): Pr
   if (demo) {
     await changeDemoWorkbooks(state => {
       state.journal = []; state.goals = []; state.milestones = []; state.activity = [];
-      state.legacyAnswers = []; state.progress = []; state.exerciseAttempts = []; state.learning = {};
+      state.legacyAnswers = []; state.progress = []; state.exerciseAttempts = []; state.assessmentAttempts = []; state.learning = {};
     });
     const jar = await cookies();
     ['studio-journal', 'studio-goals', 'studio-answers'].forEach(key => jar.delete(key));
@@ -141,4 +141,24 @@ export async function autosaveJournal(
   revalidatePath('/journal');
   revalidatePath('/');
   return { updatedAt: updated_at };
+}
+
+export async function deleteWorkbookResponses(_: ActionState, form: FormData): Promise<ActionState> {
+  if (form.get('confirmation') !== 'DELETE WORKBOOK RESPONSES') return error('Type DELETE WORKBOOK RESPONSES to confirm.');
+  if (demo) {
+    await changeDemoWorkbooks(state => {
+      state.legacyAnswers = [];
+      state.progress = [];
+      state.exerciseAttempts = [];
+      state.assessmentAttempts = [];
+      for (const learning of Object.values(state.learning ?? {})) learning.completed_at = null;
+    });
+    (await cookies()).delete('studio-answers');
+  } else {
+    const { client } = await account(true);
+    const result = await client.rpc('delete_workbook_responses');
+    if (result.error) return error('Could not delete your workbook responses.');
+  }
+  revalidatePath('/', 'layout');
+  return { message: 'Your workbook responses and assessment attempts were deleted.' };
 }

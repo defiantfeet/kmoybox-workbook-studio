@@ -5,7 +5,7 @@ import { habitStates, weekdays } from '../becoming/habits';
 import type { ModuleContent } from './schema';
 import type { ExerciseField } from './exercise-schema';
 
-type Activity = { key: string; title: string; instructions?: string; fields: ExerciseField[]; tool?: string };
+type Activity = { key: string; title: string; instructions?: string; fields: ExerciseField[]; tool?: string; assessment?: boolean };
 
 const journal = (id: string, label: string): ExerciseField => ({ id, label, kind: 'journal' });
 const short = (id: string, label: string): ExerciseField => ({ id, label, kind: 'short' });

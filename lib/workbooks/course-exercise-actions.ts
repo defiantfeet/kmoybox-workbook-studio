@@ -5,20 +5,21 @@ import { moduleAvailable } from '../becoming/content-catalog';
 import { publishedGrowthContent } from '../becoming/content-data';
 import { demo, supabase } from '../session';
 import { changeDemoWorkbooks } from './demo-store';
-import { exerciseAnswers } from './exercise-schema';
+import { exerciseAnswers, hasExerciseResponse } from './exercise-schema';
 import { lessonActivities } from './course-tool-catalog';
 import { slugSchema, type ModuleContent } from './schema';
 
-type Result = { status: 'saved'; version: number }
+type Result = { status: 'saved'; version: number; completed?: boolean; assessmentCount?: number }
   | { status: 'conflict' | 'changed' | 'unavailable' | 'invalid' | 'error' | 'login' };
 const context = z.object({
   slug: slugSchema, lessonId: z.uuid(), key: z.string().regex(/^(growth:[a-z0-9-]{1,64}|custom:[a-f0-9-]{36})$/),
   revision: z.number().int().positive(),
 });
 
-export async function saveCourseExercise(target: z.infer<typeof context>, version: number, raw: unknown): Promise<Result> {
+export async function saveCourseExercise(target: z.infer<typeof context>, version: number, raw: unknown, submission?: string): Promise<Result> {
   const parsed = context.safeParse(target);
   if (!parsed.success || !Number.isInteger(version) || version < 0 || version > 2147483646) return { status: 'invalid' };
+  if (submission !== undefined && !z.uuid().safeParse(submission).success) return { status: 'invalid' };
   const { slug, lessonId, key, revision } = parsed.data;
   if (demo) {
     return changeDemoWorkbooks(state => {
@@ -35,13 +36,34 @@ export async function saveCourseExercise(target: z.infer<typeof context>, versio
       const attempts = state.exerciseAttempts ??= [];
       const index = attempts.findIndex(item => item.course_slug === slug && item.lesson_id === lessonId && item.exercise_key === key);
       const previous = attempts[index];
-      if (previous && JSON.stringify(previous.answers) === JSON.stringify(answers)) return { status: 'saved', version: previous.version };
-      if ((previous?.version ?? 0) !== version) return { status: 'conflict' };
-      const updated = { course_slug: slug, lesson_id: lessonId, exercise_key: key, answers,
-        version: version + 1, updated_at: new Date().toISOString() };
-      if (index < 0) attempts.push(updated);
-      else attempts[index] = updated;
-      return { status: 'saved', version: updated.version };
+      const identical = previous && JSON.stringify(previous.answers) === JSON.stringify(answers);
+      if (!identical && (previous?.version ?? 0) !== version) return { status: 'conflict' };
+      if (submission && !canSubmit(answers, activity)) return { status: 'invalid' };
+      const completed = Boolean(submission || (identical && previous.completed_revision === revision));
+      const stamp = new Date().toISOString();
+      const updated = {
+        course_slug: slug, lesson_id: lessonId, exercise_key: key, answers,
+        version: identical ? previous.version : version + 1, updated_at: identical ? previous.updated_at : stamp,
+        completed_at: completed ? (identical && previous.completed_revision === revision ? previous.completed_at : stamp) : null,
+        completed_revision: completed ? revision : null,
+      };
+      if (index < 0) {
+        attempts.push(updated);
+        const learning = state.learning ??= {};
+        learning[slug] ??= { enrolled_at: stamp, last_lesson_id: null, last_visited_at: null };
+      } else attempts[index] = updated;
+      let assessmentCount: number | undefined;
+      if (submission && activity.assessment) {
+        const history = state.assessmentAttempts ??= [];
+        const matches = history.filter(record => record.course_slug === slug && record.lesson_id === lessonId && record.exercise_key === key);
+        assessmentCount = matches.length;
+        if (!matches.some(record => record.submission_id === submission)) {
+          history.push({ course_slug: slug, lesson_id: lessonId, exercise_key: key, submission_id: submission,
+            lesson_revision: revision, answers, submitted_at: stamp });
+          assessmentCount++;
+        }
+      }
+      return { status: 'saved', version: updated.version, completed, assessmentCount };
     });
   }
 
@@ -66,9 +88,16 @@ export async function saveCourseExercise(target: z.infer<typeof context>, versio
   }
   const answers = exerciseAnswers(activity.fields, raw);
   if (!answers) return { status: 'invalid' };
-  const saved = await client.rpc('save_course_exercise', {
-    book_slug: slug, lesson: lessonId, instance: key, expected: version, content_revision: revision, response: answers,
-  });
+  if (submission && !canSubmit(answers, activity)) return { status: 'invalid' };
+  const args = { book_slug: slug, lesson: lessonId, instance: key, expected: version, content_revision: revision, response: answers };
+  const saved = submission ? await client.rpc('submit_course_exercise', { ...args, submission })
+    : await client.rpc('save_course_exercise', args);
   if (saved.error || !saved.data) return { status: 'error' };
   return saved.data as Result;
+}
+
+function canSubmit(answers: ReturnType<typeof exerciseAnswers>, activity: ReturnType<typeof lessonActivities>[number]) {
+  return !!answers && (activity.assessment
+    ? activity.fields.every(field => hasExerciseResponse(answers[field.id]))
+    : Object.values(answers).some(hasExerciseResponse));
 }

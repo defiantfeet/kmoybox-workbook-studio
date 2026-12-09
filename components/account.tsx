@@ -2,7 +2,7 @@ import { studioPath } from '../lib/studio-path';
 import Link from 'next/link';
 import { ArrowRight, LogOut } from 'lucide-react';
 import { StudioForm } from './forms';
-import { deletePersonalActivity } from '../lib/personal/actions';
+import { deletePersonalActivity, deleteWorkbookResponses } from '../lib/personal/actions';
 import { deleteAccount, signOut, updateProfile } from '../lib/auth/actions';
 import { deletionConfigured } from '../lib/auth/credentials';
 import { Heading } from './studio';
@@ -32,6 +32,15 @@ export function Account({ displayName, email, sample, canEdit }: { displayName: 
       <h2 id="personal-data-title">Personal data</h2>
       <p>Export or delete your journal entries, goals, milestone history, workbook responses, course exercise attempts, enrollment and resume history, and Personal Growth exercises, check-ins, habits, and reflections. Your sign-in and purchases stay active.</p>
       <a className="secondary" href={studioPath('/personal-data')}>Download personal data (JSON)</a>
+      <div className="actions edit"><a className="secondary" href={studioPath('/personal-data?scope=workbooks')}>Download workbook responses (JSON)</a></div>
+      <details className="edit">
+        <summary>Delete workbook responses</summary>
+        <p className="muted">This clears your workbook answers, lesson and exercise completion, and assessment attempts. Your journal, enrollment, resume history, and purchases stay active.</p>
+        <StudioForm className="stack edit" action={deleteWorkbookResponses}>
+          <label>Type DELETE WORKBOOK RESPONSES to confirm<input name="confirmation" required autoComplete="off" /></label>
+          <button className="secondary">Permanently delete my workbook responses</button>
+        </StudioForm>
+      </details>
       <details className="edit">
         <summary>Delete personal activity</summary>
         <p className="muted">This permanently removes the saved activity listed above.</p>

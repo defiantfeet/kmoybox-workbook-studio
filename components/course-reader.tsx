@@ -18,7 +18,7 @@ export function outlineFor(workbook: Workbook): CourseOutlineLesson[] {
   return workbook.modules.flatMap(item => item.content.courseLesson ? [{
     id: item.id, chapter: item.content.chapter, chapter_order: item.content.chapterOrder, lesson_order: item.content.order,
     title: item.content.title, objective: item.content.courseLesson.objective, minutes: item.content.courseLesson.durationMinutes,
-    completed: item.completed, started: Object.keys(item.answers).length > 0,
+    required: item.content.courseLesson.required !== false, completed: item.completed, started: Object.keys(item.answers).length > 0,
   }] : []);
 }
 
@@ -36,7 +36,8 @@ async function EmbeddedActivities({ workbook, lesson }: { workbook: Workbook; le
     {item.available ? <GrowthContentContext items={item.resources}>
       <CourseExercise key={item.scope + '/' + lesson.revision}
         target={{ slug: workbook.book.slug, lessonId: lesson.id, key: item.activity.key, revision: lesson.revision }}
-        fields={item.activity.fields} initial={item.initial} initialVersion={item.version} recoveryKey={item.recoveryKey} tool={item.activity.tool} />
+        fields={item.activity.fields} initial={item.initial} initialVersion={item.version} recoveryKey={item.recoveryKey} tool={item.activity.tool} assessment={item.activity.assessment}
+        initialCompleted={item.completed} initialAssessmentCount={item.assessmentCount} />
     </GrowthContentContext> : <p className="muted">This exercise is currently unavailable.</p>}
   </details>)}</div>;
 }
@@ -48,7 +49,8 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
   const lesson = modules[index];
   const unit = outline.find(item => item.id === selected);
   if (!lesson || !unit) notFound();
-  const done = outline.filter(item => item.completed).length;
+  const required = outline.filter(item => item.required !== false);
+  const done = required.filter(item => item.completed).length;
   const path = coursePath(book.slug);
   const previous = modules[index - 1];
   const next = modules[index + 1];
@@ -60,7 +62,7 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
       <Link href={path + '?overview=1'} className="text-button">Course overview</Link>
     </div>
     <CourseBanner book={book}>
-      <p>{done} of {outline.length} {outline.length === 1 ? 'lesson' : 'lessons'} complete</p>
+      <p>{done} of {required.length} {required.length === 1 ? 'lesson' : 'lessons'} complete{required.length !== outline.length && ' · Required lessons only'}</p>
       <Meter label="Lesson completion" percent={coursePercentage(done, outline.length)} />
       <div className="actions">
         <a className="text-button" href="#module-title">Jump to lesson</a>
@@ -71,7 +73,7 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
     <div className="course-reader-grid">
       <nav aria-label="Course modules"><CourseCurriculum lessons={outline} path={path} selected={selected} progress /></nav>
       <section className="panel form-panel module-reader" aria-labelledby="module-title">
-        <p className="eyebrow">{unit.chapter} · Lesson {index + 1} of {outline.length}</p>
+        <p className="eyebrow">{unit.chapter} · Lesson {index + 1} of {outline.length}{unit.required === false && ' · Optional'}</p>
         <h2 id="module-title" tabIndex={-1}>{unit.title}</h2>
         <p className="muted">Your lesson and reflection responses are private.</p>
         <CourseLessonForm key={lesson.id + ':' + lesson.revision} slug={book.slug} lesson={lesson.id}

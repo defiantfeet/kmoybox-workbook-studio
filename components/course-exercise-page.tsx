@@ -10,7 +10,7 @@ import type { publishedWorkbook } from '../lib/workbooks/repository';
 export async function CourseExercisePage({ workbook, lessonId, activityKey }: {
   workbook: NonNullable<Awaited<ReturnType<typeof publishedWorkbook>>>; lessonId?: string; activityKey: string;
 }) {
-  const { lesson, activity, available, resources, version, initial, scope, recoveryKey } = await loadCourseExercise(workbook, lessonId, activityKey);
+  const { lesson, activity, available, resources, version, initial, scope, recoveryKey, completed, assessmentCount } = await loadCourseExercise(workbook, lessonId, activityKey);
   const slug = workbook.book.slug;
   const back = '/workbooks/' + slug + '?module=' + lesson.id;
   return <div className="stack">
@@ -21,7 +21,7 @@ export async function CourseExercisePage({ workbook, lessonId, activityKey }: {
       <CourseExercise key={scope + '/' + lesson.revision}
         target={{ slug, lessonId: lesson.id, key: activity.key, revision: lesson.revision }}
         fields={activity.fields} initial={initial} initialVersion={version} recoveryKey={recoveryKey}
-        tool={activity.tool} back={back} />
+        tool={activity.tool} back={back} assessment={activity.assessment} initialCompleted={completed} initialAssessmentCount={assessmentCount} />
       <GrowthContentLibrary items={resources} />
     </GrowthContentContext> : <p className="panel form-panel">This growth tool is currently unavailable. Saved responses remain in your personal data export.</p>}
   </div>;

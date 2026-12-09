@@ -22,15 +22,28 @@ export async function loadCourseExercises(workbook: Workbook, lessonId: string |
   if (!activities.length) return [];
 
   const session = demo ? null : await account();
-  const [published, records, owner] = await Promise.all([
+  const [published, records, owner, history] = await Promise.all([
     activities.some(item => item.tool) ? publishedGrowthContent(session?.client ?? null) : [],
-    session ? session.client.from('course_exercise_attempts').select('exercise_key,answers,version')
+    session ? session.client.from('course_exercise_attempts').select('exercise_key,answers,version,completed_at,completed_revision')
       .eq('user_id', session.user.id).eq('course_slug', book.slug).eq('lesson_id', lesson.id)
       .in('exercise_key', activities.map(item => item.key)).then(result => {
         if (result.error) throw new Error('Your saved course exercises could not be loaded.');
         return result.data;
       }) : readDemoWorkbooks().then(state => state.exerciseAttempts?.filter(item => item.course_slug === book.slug && item.lesson_id === lesson.id)),
     session?.user.id ?? demoWorkbookSession(),
+    !activities.some(item => item.assessment) ? [] :
+      session ? session.client.rpc('course_assessment_counts', { book: book.slug, lesson: lesson.id }).then(result => {
+        if (result.error) throw new Error('Your assessment history could not be loaded.');
+        return (result.data ?? []) as { exercise_key: string; attempts: number }[];
+      }) : readDemoWorkbooks().then(state => {
+        const counts = new Map<string, number>();
+        for (const item of state.assessmentAttempts ?? []) {
+          if (item.course_slug === book.slug && item.lesson_id === lesson.id) {
+            counts.set(item.exercise_key, (counts.get(item.exercise_key) ?? 0) + 1);
+          }
+        }
+        return Array.from(counts, ([exercise_key, attempts]) => ({ exercise_key, attempts }));
+      }),
   ]);
   const attempts = new Map(records?.map(record => [record.exercise_key, record]));
   const secret = demo ? demoSecret : process.env.STUDIO_AUTH_SECRET;
@@ -44,7 +57,9 @@ export async function loadCourseExercises(workbook: Workbook, lessonId: string |
       : undefined;
     const initial = exerciseAnswers(activity.fields, record?.answers ?? {}, true);
     if (!initial) throw new Error('Your saved course exercise could not be read.');
-    return { lesson, activity, available, resources, version: record?.version ?? 0, initial, scope, recoveryKey };
+    return { lesson, activity, available, resources, version: record?.version ?? 0, initial, scope, recoveryKey,
+      completed: Boolean(record?.completed_at && record.completed_revision === lesson.revision),
+      assessmentCount: history.find(item => item.exercise_key === activity.key)?.attempts ?? 0 };
   });
 }
 

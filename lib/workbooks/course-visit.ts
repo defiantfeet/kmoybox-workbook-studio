@@ -17,7 +17,7 @@ export async function recordCourseVisit(slug: string, lesson: string | null, vis
       const learning = state.learning ??= {};
       const previous = learning[slug];
       if (lesson && visited && (!previous?.last_visited_at || previous.last_visited_at < visited)) {
-        learning[slug] = { enrolled_at: previous?.enrolled_at ?? new Date().toISOString(), last_lesson_id: lesson, last_visited_at: visited };
+        learning[slug] = { ...previous, enrolled_at: previous?.enrolled_at ?? new Date().toISOString(), last_lesson_id: lesson, last_visited_at: visited };
       } else if (!previous) learning[slug] = { enrolled_at: new Date().toISOString(), last_lesson_id: null, last_visited_at: null };
       return true;
     });

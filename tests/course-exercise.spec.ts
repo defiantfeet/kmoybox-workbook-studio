@@ -40,7 +40,7 @@ test('runs the existing identity map control in a private lesson attempt and ret
 test('renders all author-defined field types and recovers an interrupted autosave without overwriting a newer version', async ({ page, context }) => {
   await page.goto(editor + '&module=' + lesson);
   const options = [{ id: 'care', label: 'Care' }, { id: 'learning', label: 'Learning' }, { id: 'rest', label: 'Rest' }];
-  const definitions = [{ id: instance, title: 'Practice and reflection', fields: [
+  const definitions = [{ id: instance, title: 'Practice and reflection', assessment: true, fields: [
     { id: 'name', label: 'Write a short note', kind: 'short' },
     { id: 'journal', label: 'Private journal response', kind: 'journal' },
     { id: 'selections', label: 'Pick themes', kind: 'multiple', options, limit: 3 },
@@ -98,4 +98,11 @@ test('renders all author-defined field types and recovers an interrupted autosav
   await expect(stale.getByRole('button', { name: 'Download unsaved copy' })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Private journal response')).toHaveValue('Newer saved writing.');
+  const submit = page.getByRole('button', { name: 'Submit assessment' });
+  await submit.click();
+  await expect(page.getByText('1 attempt submitted')).toBeVisible();
+  await submit.click();
+  await expect(page.getByText('2 attempts submitted')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('2 attempts submitted')).toBeVisible();
 });
