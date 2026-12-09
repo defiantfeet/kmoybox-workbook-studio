@@ -59,9 +59,13 @@ test('all assigned Growth tools render and save a private answer on a phone', as
       await page.goto(route + '&activity=' + encodeURIComponent(activity.key));
       await expect(page.getByRole('heading', { name: activity.title, exact: true })).toBeVisible();
       await expect(page.getByText('Responses save as you work.', { exact: true })).toBeVisible();
-      const field = activity.fields.find(item => item.kind === 'short' || item.kind === 'journal');
-      expect(field).toBeDefined();
-      const input = page.getByRole('textbox', { name: field!.label, exact: true });
+      const field = activity.fields.find(item => item.kind === 'short' || item.kind === 'journal')
+        ?? activity.fields.find(item => item.kind === 'table');
+      if (!field) throw new Error('Expected a text or table field for ' + slug);
+      if (field.kind === 'table') {
+        await page.getByRole('group', { name: field.label, exact: true }).getByRole('button', { name: 'Add row', exact: true }).click();
+      }
+      const input = page.getByRole('textbox', { name: field.kind === 'table' ? field.columns[0] : field.label, exact: true });
       const answer = 'QA synthetic ' + slug;
       await input.fill(answer);
       await expect(page.getByText('Responses saved.', { exact: true })).toBeVisible();

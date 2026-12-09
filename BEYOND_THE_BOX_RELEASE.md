@@ -2,7 +2,7 @@
 
 ## Current release state
 
-Beyond the Box stays in draft until the owner approves the preview and explicitly authorizes publication. The production database was inspected read-only. It has the existing Holiday Boundaries Toolkit and the print editions table. It has no Beyond the Box course record, no course commerce table, and no academic reference library. The local preview and test data are separate from production.
+Beyond the Box stays in draft until the owner approves the preview and explicitly authorizes publication. The production database was inspected read-only. It has the existing Holiday Boundaries Toolkit and the print editions table. It has no Beyond the Box course record, no course commerce table, and no academic reference library. The local preview and test data are separate from production. The latest ready production deployment recorded during review was `dpl_EmfnYJ828cB6gsXcFuWRrLgST9i5`, commit `181266d73e897c04806afc5627ba79d3630e228d` from `release/holiday-boundaries-2026`.
 
 The owner-only draft preview runs in the Codex Cloud workspace. Start at the Course Builder to inspect the 21 lessons and the academic source snapshots. The browser's automatic approval review blocked opening the remote preview during this session. The service and draft references page were verified on the workspace's local port.
 

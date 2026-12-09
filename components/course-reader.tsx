@@ -75,7 +75,6 @@ export function CourseReader({ workbook, selected, offer }: { workbook: Workbook
     <div className="actions">
       <Link href="/my-workbooks" prefetch={false} className="text-button"><ArrowLeft size={16} aria-hidden /> My Workbooks</Link>
       <Link href={path + '?overview=1'} className="text-button">Course overview</Link>
-      <ReferencesLink slug={book.slug} />
     </div>
     <CourseBanner book={book}>
       <p>{done} of {required.length} {required.length === 1 ? 'lesson' : 'lessons'} complete{required.length !== outline.length && ' · Required lessons only'}</p>
@@ -87,7 +86,7 @@ export function CourseReader({ workbook, selected, offer }: { workbook: Workbook
       </div>
     </CourseBanner>
     <div className="course-reader-grid">
-      <nav aria-label="Course modules"><CourseCurriculum lessons={outline} path={path} selected={selected} progress /></nav>
+      <nav className="stack" aria-label="Course modules"><CourseCurriculum lessons={outline} path={path} selected={selected} progress /><ReferencesLink slug={book.slug} /></nav>
       <section className="panel form-panel module-reader" aria-labelledby="module-title">
         <p className="eyebrow">{unit.chapter} · Lesson {position + 1} of {outline.length}{unit.required === false && ' · Optional'}</p>
         <h2 id="module-title" tabIndex={-1}>{unit.title}</h2>
