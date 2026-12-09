@@ -155,10 +155,10 @@ export async function importBeyondTheBox(): Promise<ActionState> {
   redirect('/content-editor?workbook=' + book.slug);
 }
 
-export async function addIdentityReflectionToDraft(id: string, version: number): Promise<ActionState> {
+export async function addBeyondTheBoxActivitiesToDraft(id: string, version: number): Promise<ActionState> {
   const { book, drafts } = beyondTheBoxDraft();
   const supplied = drafts.find(item => item.id === id)?.draft.courseLesson?.activities;
-  if (!supplied?.length) return error('This lesson has no Identity Reflection materials.');
+  if (!supplied?.length) return error('This lesson has no additional Beyond the Box activities.');
   const { books, modules } = await editorLibrary(book.slug);
   const target = books.find(item => item.slug === book.slug);
   const lesson = modules.find(item => item.id === id && item.workbook_slug === book.slug && item.edit_version === version);

@@ -65,12 +65,18 @@ function Field({ field, value, change, id, ratingLabels }: {
     return <fieldset className="stack"><legend>{field.label}</legend>
       {list.map((row, i) => <fieldset key={row.id} id={id + '-' + row.id} className="course-exercise-row stack">
         <legend>Row {i + 1}</legend>
-        <div className="editor-fields">{field.columns.map((column, j) => <label key={j}>{column}
-          <input maxLength={500} value={row.cells[j]} onChange={event => {
-            const text = event.target.value;
-            change(list.map(item => item.id !== row.id ? item : { ...item, cells: item.cells.map((cell, k) => k === j ? text : cell) }));
-          }} />
-        </label>)}</div>
+        <div className="editor-fields">{field.columns.map((column, j) => {
+          const type = field.columnTypes?.[j];
+          const edit = (text: string) => change(list.map(item => item.id !== row.id ? item :
+            { ...item, cells: item.cells.map((cell, k) => k === j ? text : cell) }));
+          return <label key={j}>{column}
+            {type === 'week' ? <select value={row.cells[j]} onChange={event => edit(event.target.value)}>
+              <option value="">Choose a week</option>
+              {Array.from({ length: 13 }, (_, i) => i + 1).map(week => <option key={week} value={week}>{week}</option>)}
+            </select> : <input type={type === 'date' ? 'date' : 'text'} maxLength={500} value={row.cells[j]}
+              onChange={event => edit(event.target.value)} />}
+          </label>;
+        })}</div>
         <button className="secondary" type="button" aria-label={'Remove row ' + (i + 1)}
           onClick={() => change(list.filter(item => item.id !== row.id))}>Remove row</button>
       </fieldset>)}

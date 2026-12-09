@@ -12,6 +12,7 @@ import { ContentEditor } from '../../components/content-editor';
 import { CourseExercisePage } from '../../components/course-exercise-page';
 import { CourseCompletion, CourseLanding, MyWorkbooks, coursePath } from '../../components/course-learning';
 import { CourseReader, outlineFor, resumeCourse } from '../../components/course-reader';
+import { growthPlanHref, growthPlanId } from '../../lib/workbooks/growth-plan';
 import { identityReflectionHref, identityReflectionIds } from '../../lib/workbooks/identity-reflection';
 import { courseOutline, learningProgress } from '../../lib/workbooks/course-learning';
 import { WorkbookEngine } from '../../components/workbook-engine';
@@ -71,7 +72,9 @@ export default async function Page({ params, searchParams }: {
       const finalAssessment = slug === 'beyond-the-box' && finalLesson?.completed
         && finalLesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionIds.final)
         ? identityReflectionHref(finalLesson.id, 'final') : undefined;
-      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} completedAt={enrolled?.completed_at} finalAssessment={finalAssessment} />;
+      const plan = finalLesson?.content.courseLesson?.activities?.some(item => item.id === growthPlanId)
+        ? growthPlanHref(offer.slug, finalLesson.id) : undefined;
+      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} completedAt={enrolled?.completed_at} finalAssessment={finalAssessment} plan={plan} displayName={displayName} />;
       else if (query.module) course = <CourseReader workbook={engineBook} selected={query.module} />;
       else if (hasInitialReflection && !enrolled?.last_lesson_id) redirect(identityReflectionHref(initialLesson.id, 'initial'));
       else redirect(coursePath(offer.slug) + '?module=' + resume.id);

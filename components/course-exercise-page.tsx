@@ -4,6 +4,7 @@ import { Heading } from './studio';
 import { CourseExercise } from './course-exercise';
 import { GrowthContentContext } from './growth-content-context';
 import { GrowthContentLibrary } from './growth-content-copy';
+import { growthPlanHref, growthPlanKey, growthPlanPdfPath } from '../lib/workbooks/growth-plan';
 import { loadCourseExercise } from '../lib/workbooks/course-exercise-data';
 import { beyondTheBoxIdentityReflection } from '../content/beyond-the-box';
 import { identityReflectionHref, identityReflectionJournal, identityReflectionNotice, identityReflectionPhase, reflectionRatings } from '../lib/workbooks/identity-reflection';
@@ -18,6 +19,7 @@ export async function CourseExercisePage({ workbook, lessonId, activityKey, reta
   const slug = workbook.book.slug;
   const lessonHref = '/workbooks/' + slug + '?module=' + lesson.id;
   const identityPhase = identityReflectionPhase(slug, activity.key);
+  const planPdfHref = activity.key === growthPlanKey ? growthPlanPdfPath(slug, lesson.id) : undefined;
   const back = identityPhase === 'final' ? '/workbooks/' + slug + '?completion=1' : lessonHref;
   const resultHref = identityPhase ? identityReflectionHref(lesson.id, identityPhase) : undefined;
   if (identityPhase === 'final' && !lesson.completed) return <div className="stack">
@@ -31,7 +33,7 @@ export async function CourseExercisePage({ workbook, lessonId, activityKey, reta
   const journalKey = 'custom:' + identityReflectionJournal.id;
   const journal = identityPhase === 'final' && submitted && lesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionJournal.id)
     ? await loadCourseExercise(workbook, lesson.id, journalKey) : undefined;
-  return <div className={identityPhase ? "course-experience stack" : "stack"}>
+  return <div className={identityPhase || planPdfHref ? 'course-experience stack' : 'stack'}>
     <Link className="text-button back" href={back}><ArrowLeft size={16} aria-hidden /> {identityPhase === 'initial' ? 'Continue to Day 1' : identityPhase === 'final' ? 'View course progress' : 'Back to ' + lesson.content.title}</Link>
     <p className="eyebrow">{workbook.book.title} · {identityPhase === 'initial' ? 'Before Day 1' : identityPhase === 'final' ? 'After Day 21' : lesson.content.title}</p>
     <Heading title={activity.title} subtitle={activity.instructions ?? 'Course exercise'} />
@@ -44,9 +46,11 @@ export async function CourseExercisePage({ workbook, lessonId, activityKey, reta
         target={{ slug, lessonId: lesson.id, key: activity.key, revision: lesson.revision }}
         fields={activity.fields} initial={formAnswers} initialVersion={version} recoveryKey={recoveryKey}
         tool={activity.tool} back={back} identityPhase={identityPhase} assessmentResultHref={resultHref} retake={retake}
-        assessment={activity.assessment} initialCompleted={completed} initialAssessmentCount={assessmentCount} />
+        assessment={activity.assessment} initialCompleted={completed} initialAssessmentCount={assessmentCount} planPdfHref={planPdfHref} />
       <GrowthContentLibrary items={resources} />
     </GrowthContentContext> : <p className="panel form-panel">This growth tool is currently unavailable. Saved responses remain in your personal data export.</p>}
+    {identityPhase === 'final' && lesson.content.courseLesson?.activities?.some(item => 'custom:' + item.id === growthPlanKey)
+      && <Link className="secondary" href={growthPlanHref(slug, lesson.id)}>Open your 90-day growth plan</Link>}
     {journal && <section className="stack" aria-label={journal.activity.title}>
       <h3>{journal.activity.title}</h3>
       <CourseExercise key={journal.scope} target={{ slug, lessonId: lesson.id, key: journalKey, revision: lesson.revision }}

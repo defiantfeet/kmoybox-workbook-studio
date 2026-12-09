@@ -13,7 +13,9 @@ export const exerciseField = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.enum(['multiple', 'ranking']), options: choices, limit: z.number().int().min(1).max(20) }),
   z.object({ ...base, kind: z.literal('rating'), min: z.number().int().min(0).max(9), max: z.number().int().min(2).max(10) })
     .refine(item => item.min < item.max, 'The maximum must be greater than the minimum.'),
-  z.object({ ...base, kind: z.literal('table'), columns: z.array(label).min(1).max(6) }),
+  z.object({ ...base, kind: z.literal('table'), columns: z.array(label).min(1).max(6),
+    columnTypes: z.array(z.enum(['text', 'date', 'week'])).max(6).optional() })
+    .refine(field => !field.columnTypes || field.columnTypes.length === field.columns.length, 'Set a type for each column.'),
 ]);
 export type ExerciseField = z.infer<typeof exerciseField>;
 
@@ -52,7 +54,13 @@ function valueSchema(field: ExerciseField) {
       return z.array(z.string()).max(field.limit).refine(list => new Set(list).size === list.length && list.every(id => ids.has(id)));
     }
     case 'table': return z.array(row).max(30).refine(list => new Set(list.map(item => item.id)).size === list.length
-      && list.every(item => item.cells.length === field.columns.length));
+      && list.every(item => item.cells.length === field.columns.length && item.cells.every((cell, index) => {
+        if (!cell) return true;
+        const type = field.columnTypes?.[index];
+        if (type === 'date') return z.iso.date().safeParse(cell).success;
+        if (type === 'week') return /^(?:[1-9]|1[0-3])$/.test(cell);
+        return true;
+      })));
   }
 }
 

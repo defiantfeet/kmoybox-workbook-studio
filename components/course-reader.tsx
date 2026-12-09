@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { studioPath } from '../lib/studio-path';
 import type { publishedWorkbook } from '../lib/workbooks/repository';
 import type { CourseOutlineLesson } from '../lib/workbooks/course-learning';
+import { growthPlanKey } from '../lib/workbooks/growth-plan';
 import { identityReflectionHref, identityReflectionIds, identityReflectionJournal, identityReflectionPhase } from '../lib/workbooks/identity-reflection';
 import { loadCourseExercises } from '../lib/workbooks/course-exercise-data';
 import { CourseExercise } from './course-exercise';
@@ -33,7 +34,7 @@ export function resumeCourse(workbook: Workbook, last?: string | null) {
 async function EmbeddedActivities({ workbook, lesson }: { workbook: Workbook; lesson: Workbook['modules'][number] }) {
   const items = await loadCourseExercises(workbook, lesson.id);
   return <div className="stack">{items.filter(item => !identityReflectionPhase(workbook.book.slug, item.activity.key)
-    && item.activity.key !== 'custom:' + identityReflectionJournal.id).map(item => <details key={item.scope} className="course-inline-activity">
+    && item.activity.key !== 'custom:' + identityReflectionJournal.id && item.activity.key !== growthPlanKey).map(item => <details key={item.scope} className="course-inline-activity">
     <summary>Practice {item.activity.title} here</summary>
     {item.available ? <GrowthContentContext items={item.resources}>
       <CourseExercise key={item.scope + '/' + lesson.revision}

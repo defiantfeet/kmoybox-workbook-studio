@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown } from 'lucide-react';
+import { certificateEligible, certificatePdfPath } from '../lib/workbooks/course-certificate';
+import { studioPath } from '../lib/studio-path';
 import type { CourseOutlineLesson, CourseProgress } from '../lib/workbooks/course-learning';
 import type { WorkbookOffer, WorkbookRecord } from '../lib/workbooks/schema';
 import { enrollCourse } from '../lib/workbooks/course-learning-actions';
@@ -90,7 +92,7 @@ export function CourseLanding({ book, outline, enrolled }: {
   </div>;
 }
 
-export function CourseCompletion({ book, lessons, resume, completedAt, finalAssessment }: { book: WorkbookRecord; lessons: CourseOutlineLesson[]; resume: string; completedAt?: string | null; finalAssessment?: string }) {
+export function CourseCompletion({ book, lessons, resume, completedAt, finalAssessment, plan, displayName }: { book: WorkbookRecord; lessons: CourseOutlineLesson[]; resume: string; completedAt?: string | null; finalAssessment?: string; plan?: string; displayName?: string }) {
   const required = lessons.filter(item => item.required !== false);
   const finished = required.filter(item => item.completed).length;
   const complete = required.length > 0 && finished === required.length;
@@ -104,6 +106,16 @@ export function CourseCompletion({ book, lessons, resume, completedAt, finalAsse
       {complete && completedAt && <p>Completed <time dateTime={completedAt}>{completionDate.format(new Date(completedAt))}</time></p>}
       <Link className="primary" href={path + '?module=' + resume}>{complete ? 'Revisit your lessons' : 'Continue learning'} <ArrowRight size={16} aria-hidden /></Link>
     </CourseBanner>
+    {certificateEligible(book.slug, required.length, finished) && completedAt && <section className="panel form-panel stack">
+      <h3>Certificate of Completion</h3>
+      {displayName?.trim()
+        ? <a className="secondary" href={studioPath(certificatePdfPath(book.slug))}>Download your certificate PDF</a>
+        : <Link className="secondary" href="/account">Set your display name to download your certificate</Link>}
+    </section>}
+    {plan && <section className="panel form-panel stack">
+      <h3>90-Day Personal Growth Plan</h3>
+      <Link className="secondary" href={plan}>Open your 90-day growth plan</Link>
+    </section>}
     {finalAssessment && <section className="panel form-panel stack">
       <h3>Your Identity Reflection</h3>
       <Link className="secondary" href={finalAssessment}>Open optional final assessment</Link>
