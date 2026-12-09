@@ -56,3 +56,22 @@ Rehearse the exact pending list on the isolated restore. Use `supabase db push -
 2. Import Beyond the Box as a draft through the authorized Course Builder. Verify seven modules, 21 lessons, prices, free Day 1, source preview, and unpublished visibility. Keep course checkout unavailable until its production payment approval and configuration are in place.
 3. After explicit publication authorization, publish via Course Builder. Verify the public landing page and bibliography, signup and return, card-free Day 1, entitlement denial for a paid lesson, and autosave and resume with a synthetic customer. Check the production logs for errors that do not contain private response data.
 4. For an incident, first unpublish the course and disable its offer, then roll the application back to the prior known-good Vercel deployment. Verify the toolkit still works and preserve customer records and payment notifications. Leave additive schema in place if the prior code works against it. If a down migration is needed, rehearse it on an isolated restore, then revert only the affected migrations in reverse order using `supabase/rollback`. The commerce rollback preserves the paid gate for previously monetized courses. Retain academic and progress data. Restore the full database only as a last resort after reconciling payments, submissions, and account deletions since the recovery point.
+
+## QA results
+
+| Check | Result |
+|---|---|
+| Seven modules with three ordered lessons each, required content fields, and exact transfer from the checked-in curriculum | PASS |
+| 15 assigned Growth tool variants on a 360 px viewport, response persistence, and return navigation | PASS |
+| Both reflection fields for all 21 lessons, completion after sign-out and sign-in, and resume position | PASS |
+| Separate initial and final submissions, participant isolation, and certificate eligibility at 20 and 21 lessons | PASS |
+| Paid lesson restrictions, administrator authorization, payment replay and refunds using synthetic events | PASS |
+| Academic source references and public published-only bibliography | PASS |
+| Optimized build, TypeScript, and differential whitespace checks | PASS |
+| 32 pgTAP suites, 4 focused authenticated tests, and 8 final focused browser/Stripe tests | PASS |
+| Separate lint command | NOT TESTED. The repository has no lint script. |
+| Original Markdown source comparison, complete hosted Stripe sandbox checkout, and hosted preview in the agent browser | NOT TESTED |
+| Full legacy browser/auth sweep | FAIL on initial broad runs. The focused browser reruns passed. The broad authenticated sweep was interrupted by storage exhaustion and the local SMTP template harness returned default confirmation links. The four course-authentication checks passed on the reconciled candidate. |
+| Production backup recoverability, production deployment and customer checkout | NOT TESTED. Production remains in its prior state. |
+
+The full local regression sweep and backup restore are still release checks. The reconciled candidate is committed locally. A push to the connected feature branch generates a Vercel Preview, so the shared Preview credentials should be isolated before updating that branch remotely.
