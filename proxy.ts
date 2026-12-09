@@ -20,6 +20,10 @@ export async function proxy(request: NextRequest) {
   });
   await client.auth.getUser();
   response.headers.set('Cache-Control', 'private, no-store');
+  const { pathname, search } = request.nextUrl;
+  const publicPath = ['/', '/workbooks', '/workbooks/beyond-the-box', '/course-references/beyond-the-box', '/sitemap.xml']
+    .includes(pathname) || pathname.startsWith('/course-cover/');
+  if (!publicPath || search) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   return response;
 }
 

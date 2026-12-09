@@ -1,3 +1,6 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { authURL } from '../../lib/auth/recovery';
 import { notFound, redirect } from 'next/navigation';
 import { Goals, Journal } from '../../components/personal';
 import { workbookLinks } from '../../lib/personal/workbook-links';
@@ -27,6 +30,39 @@ import { studioDay } from '../../lib/model';
 import { studio } from '../../lib/data';
 import { demo, supabase } from '../../lib/session';
 
+const featuredSlug = 'beyond-the-box';
+const featuredPath = '/workbooks/' + featuredSlug;
+const noIndex: Metadata = { robots: { index: false, follow: false } };
+
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ section?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { section = [] } = await params;
+  const query = await searchParams;
+  if (section.join('/') !== 'workbooks/' + featuredSlug || Object.keys(query).length) return noIndex;
+
+  const [offer, site] = await Promise.all([loadCommerce(featuredSlug), Promise.resolve(authURL(featuredPath))]);
+  if (!offer?.publicLanding || !site) return noIndex;
+  const title = 'Beyond the Box | KMOYBOX Workbook Studio';
+  const description = 'Explore identity, values, and boundaries in a 21-day personal growth workbook. Start Day 1 and the initial Identity Reflection for free.';
+  const cover = authURL(offer.course?.coverId ? '/course-cover/' + offer.course.coverId : '/studio-hero.webp');
+  const images = cover ? [cover.href] : [];
+  return {
+    title, description, alternates: { canonical: site.href },
+    openGraph: { title, description, url: site.href, type: 'website', images },
+    twitter: { card: 'summary_large_image', title, description, images },
+  };
+}
+
+function FeaturedCourse({ title, summary }: { title: string; summary: string }) {
+  return <section className="panel form-panel" aria-labelledby="featured-course">
+    <h2 id="featured-course">{title}</h2>
+    <p>{summary}</p>
+    <Link className="primary" href={featuredPath}>Explore Beyond the Box</Link>
+  </section>;
+}
+
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
   searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; activity?: string; retake?: string; overview?: string; completion?: string; learn?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string; upgrade?: string; course?: string; intent?: string }>;
@@ -52,6 +88,17 @@ export default async function Page({ params, searchParams }: {
     const visitor = await supabase();
     const { data } = visitor ? await visitor.auth.getUser() : { data: null };
     if (!data?.user) return <main className="content"><CourseOfferLanding offer={commerce} signedIn={false} /></main>;
+  }
+  const featured = !demo && ((!section.length) || (current === 'workbooks' && section.length === 1))
+    ? await loadCommerce(featuredSlug) : null;
+  if (featured?.publicLanding) {
+    const visitor = await supabase();
+    const { data: auth } = visitor ? await visitor.auth.getUser() : { data: null };
+    if (!auth?.user) return <main className="content stack">
+      <h1>{current === 'workbooks' ? 'Workbook catalog' : 'KMOYBOX Workbook Studio'}</h1>
+      <FeaturedCourse title={featured.title} summary={featured.summary} />
+      <div className="actions"><Link href="/login">Sign in</Link>{current !== 'workbooks' && <Link href="/workbooks">Browse workbooks</Link>}</div>
+    </main>;
   }
   const now = studioDay(new Date());
   const { data, name, displayName, email, client } = await studio(now);
@@ -111,6 +158,7 @@ export default async function Page({ params, searchParams }: {
     }
   }
   return <Shell current={current} name={name} sample={demo}>
+    {current === 'dashboard' && featured?.publicLanding && <FeaturedCourse title={featured.title} summary={featured.summary} />}
     {current === 'dashboard' && reflection && <Dashboard name={name} data={data} now={now} engineLibrary={engineLibrary} reflection={reflection} {...await completedEngineCounts()} />}
     {current === 'workbooks' && query.checkout === 'complete' && commerce &&
       <PurchaseConfirmation confirmed={Boolean(offer?.owned)} />}

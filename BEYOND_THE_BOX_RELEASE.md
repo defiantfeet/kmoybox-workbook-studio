@@ -106,3 +106,34 @@ Production remains on the Holiday Toolkit release at `181266d`. The production m
 The isolated QA original remains unpublished. It has seven ordered modules of three lessons, two assessment definitions, 16 verified reference records, and ten distinct registered Growth tool assignments. Earlier local coverage of 15 tool variants applies to the previous fixture. Verify the additional tool mappings and the changed lesson/customer paths on the approved curriculum before publication. The final QA draft scan found no common placeholder markers. No production course record exists to validate for placeholder content or QA Price IDs.
 
 Production publication requires approval for the rehearsed migration set and production deployment, followed by the verified draft import. Configure course-specific live prices and extend the live entitlement path while preserving Toolkit behavior. Complete targeted smoke tests of the imported draft and live configuration before requesting separate publication approval.
+
+
+## Controlled production deployment
+
+The owner confirmed a fresh read-only production dump with a readable archive catalog. The earlier production restore and migration rollback rehearsal had passed. All eight reviewed course migrations were then applied to production `main` and verified in dependency order.
+
+| Repository version | Production connector ledger version | Migration |
+|---|---|---|
+| `20261208000100` | `20261209060820` | Workbook courses |
+| `20261209000100` | `20261209060853` | Course Builder |
+| `20261209000200` | `20261209060957` | Course exercise attempts |
+| `20261209000300` | `20261209061159` | Customer course learning |
+| `20261209000400` | `20261209061405` | Private course progress |
+| `20261209000500` | `20261209061414` | Identity Reflection |
+| `20261209000600` | `20261209061535` | Course monetization |
+| `20261209000700` | `20261209061547` | Academic references |
+
+Production retained four Auth users, nine Holiday Toolkit lessons, and its printable edition after the migrations. Automatic approval review rejected rewriting the connector-generated ledger identifiers. Keep the applied ledger intact and reconcile the version mapping through an approved maintenance procedure before running any automated production migration push.
+
+Release commit `58d1e7b641453cb4ddd471b1c4c35504edf6be12` adds gated live course checkout. Beyond the Box live Stripe product `prod_kmoybox_beyond_the_box` has verified one-time USD Prices `price_1UkeBXAA9bWcXVh0jTJqb0ZO` ($19.99) and `price_1UkeBqAA9bWcXVh0UA7FECLR` ($9.99). The production course checkout flag is set to `0`. Do not open sales or start the promotion without publication authorization.
+
+
+Vercel staged and promoted production deployment `dpl_8yriez8DQ7EU7WQ9F3wiCufSKBPq`. The public domain now resolves to `58d1e7b641453cb4ddd471b1c4c35504edf6be12`. The QA branch alias was returned to its isolated Preview. Production sign-in, workbooks, and the Holiday Toolkit routes returned HTTP 200. The webhook rejected an unsigned POST with HTTP 400. There were no error or fatal entries in the release smoke-test log window.
+
+The Beyond the Box production record `beyond-the-box` is unpublished, with 7 ordered modules, 21 drafts, no published lessons, 16 academic references, two assessment definitions, the Personal Manifesto, and the 90-Day Growth Plan. The first lesson is the only free lesson and contains the initial assessment. Both verified live prices are stored with no promotion window. A database policy check confirmed the production editor could read all 21 drafts and an ordinary authenticated customer could see neither the drafts nor a public offer. At import the draft had 10 distinct registered Growth tool assignments. The subsequent Growth tool coverage review below records the updated assignments and verification. [Production administrator review](https://studio.kmoybox.com/content-editor?workbook=beyond-the-box&preview=1)
+
+## Growth tool coverage
+
+The draft now assigns 13 registered Growth tools and uses two separate Studio features, Journal and Dashboard. Cognitive Reframing is on Day 8, Mood Tracker on Day 11, and Social Integration on Day 13. Day 12 retains Body Awareness Map and offers a follow-up in Mood Tracker. Day 19 uses Journal for a private introduction. Day 21 uses Dashboard to return to the workbook for a growth-plan review. The Future Self Inventory uses the existing Future-Self Visualization tool on Day 16.
+
+The hosted QA database confirmed seven ordered modules, 21 lessons and one free lesson. The existing access policies exposed Day 1 to a free role and all 21 lessons to a customer with a paid entitlement. An isolated browser fixture using the updated QA lesson content verified the three added course exercises at mobile and desktop widths, saved-response reload, and isolation between two paid accounts. It also verified Journal navigation, persistence and isolation, plus Dashboard navigation. Only lesson drafts were edited in production. The connector-version ledger mapping above remains in effect.
