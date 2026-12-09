@@ -6,9 +6,9 @@ import type { ActionState } from '../actions';
 import { account, demoSnapshot } from '../data';
 import { demo } from '../session';
 import { changeDemoWorkbooks } from './demo-store';
-import { editorAccess, editorLibrary, publishedWorkbook } from './repository';
+import { editorAccess, publishedWorkbook } from './repository';
 import { beyondTheBoxDraft } from './course-draft';
-import { courseOutlineValid, courseSchema, moduleSchema, readAnswers, workbookSchema, type ModuleContent, type ModuleProgress } from './schema';
+import { courseSchema, moduleSchema, readAnswers, workbookSchema, type ModuleContent, type ModuleProgress } from './schema';
 
 const error = (message: string): ActionState => ({ message, error: true });
 const invalidVersion = 'This module changed. Reload before making another change.';
@@ -84,16 +84,26 @@ export async function saveModuleDraft(slug: string, id: string | null, version: 
     const book = await client.from('engine_workbooks').select('course').eq('slug', slug).maybeSingle();
     if (book.error || !book.data) return error('The workbook could not load.');
     if (Boolean(book.data.course) !== Boolean(parsed.data.courseLesson)) return error('Use the fields for this content type.');
-    const result = id
-      ? await client.from('engine_module_drafts').update({ content: parsed.data, edit_version: version + 1 })
-        .eq('id', id).eq('workbook_slug', slug).eq('edit_version', version).select('id').maybeSingle()
-      : await client.from('engine_module_drafts').insert({ id: moduleId, workbook_slug: slug, content: parsed.data }).select('id').single();
-    if (result.error) return error('Could not save the draft.');
-    if (!result.data) return error(invalidVersion);
+    if (book.data.course) {
+      const result = await client.rpc('save_course_builder_lesson', {
+        book_slug: slug, lesson_id: moduleId, expected: version, lesson: parsed.data,
+      });
+      if (result.error) return error('Could not save the lesson draft.');
+      if (!result.data) return error('The lesson or its module changed. Reload the editor and try again.');
+    } else {
+      const result = id
+        ? await client.from('engine_module_drafts').update({ content: parsed.data, edit_version: version + 1 })
+          .eq('id', id).eq('workbook_slug', slug).eq('edit_version', version).select('id').maybeSingle()
+        : await client.from('engine_module_drafts').insert({ id: moduleId, workbook_slug: slug, content: parsed.data }).select('id').single();
+      if (result.error) return error('Could not save the draft.');
+      if (!result.data) return error(invalidVersion);
+    }
   } else {
     const saved = await changeDemoWorkbooks(state => {
       const book = state.books.find(book => book.slug === slug);
-      if (!book || Boolean(book.course) !== Boolean(parsed.data.courseLesson)) return false;
+      if (!book || Boolean(book.course) !== Boolean(parsed.data.courseLesson) || book.course_visibility === 'archived') return false;
+      const groups = state.builders?.[slug]?.groups;
+      if (groups && !groups.some(group => group.order === parsed.data.chapterOrder && group.title === parsed.data.chapter)) return false;
       if (!id) {
         state.modules.push({ id: moduleId, workbook_slug: slug, draft: parsed.data, edit_version: 1, published: null, revision: 0 });
         return true;
@@ -143,43 +153,4 @@ export async function importBeyondTheBox(): Promise<ActionState> {
   if (!result.data) return error('This workbook URL is already in use.');
   revalidatePath('/content-editor');
   redirect('/content-editor?workbook=' + book.slug);
-}
-
-export async function publishCourse(slug: string, versions: Record<string, number>): Promise<ActionState> {
-  const { books, modules } = await editorLibrary();
-  const drafts = modules.filter(item => item.workbook_slug === slug && item.draft);
-  const lessons = drafts.flatMap(item => {
-    const parsed = moduleSchema.safeParse(item.draft);
-    return parsed.success ? [parsed.data] : [];
-  });
-  if (!books.some(book => book.slug === slug && book.course)) return error('Course not found.');
-  const matches = (items: typeof drafts) => items.length === Object.keys(versions).length
-    && items.every(item => item.edit_version === versions[item.id]);
-  if (!matches(drafts)) return error('Course drafts changed. Reload before publishing.');
-  if (lessons.length !== drafts.length) return error('Review the saved lesson drafts before publishing.');
-  if (!courseOutlineValid(lessons)) {
-    return error('Add lessons, use one title per module order, and give each lesson a unique position within its module.');
-  }
-  if (demo) {
-    const saved = await changeDemoWorkbooks(state => {
-      const current = state.modules.filter(item => item.workbook_slug === slug && item.draft);
-      if (!matches(current)) return false;
-      for (const item of current) {
-        if (item.edit_version === undefined) throw new Error('Missing course draft version.');
-        item.published = item.draft ?? null;
-        item.revision = item.edit_version;
-      }
-      return true;
-    });
-    if (!saved) return error('Course drafts changed. Reload before publishing.');
-  } else {
-    const { client } = await editorAccess();
-    const result = await client.rpc('publish_workbook_course', { book_slug: slug, expected_versions: versions });
-    if (result.error) return error('Could not publish the course.');
-    if (!result.data) return error('Course drafts changed. Reload before publishing.');
-  }
-  revalidatePath('/content-editor');
-  revalidatePath('/workbooks');
-  revalidatePath('/workbooks/' + slug);
-  return { message: 'Course published.' };
 }

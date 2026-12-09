@@ -5,6 +5,7 @@ import { startWorkbookCheckout } from '../lib/payments/actions';
 import type { purchaseHistory } from '../lib/payments/history';
 import type { WorkbookOffer } from '../lib/workbooks/schema';
 import { StudioForm } from './forms';
+import { CourseCover } from './course-cover';
 import { Heading } from './studio';
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/Los_Angeles' });
@@ -20,9 +21,10 @@ function offerPrice(book: WorkbookOffer) {
 export function WorkbookOfferCard({ book }: { book: WorkbookOffer }) {
   return <article className="panel form-panel">
     {book.sample && <p className="eyebrow">Demonstration workbook</p>}
+    <CourseCover coverId={book.course?.coverId} />
     <h2>{book.title}</h2>
     <p>{book.course?.subtitle ?? book.summary}</p>
-    {book.course && <p className="muted">{book.course.durationDays} days · {book.course.difficulty}</p>}
+    {book.course && <p className="muted">{book.course.category && book.course.category + ' · '}{book.course.durationDays} days · {book.course.difficulty}</p>}
     <p className="workbook-price">{offerPrice(book)}{book.owned && ' · Purchased'}</p>
     <Link className="text-button" href={'/workbooks/' + book.slug}>
       {book.unlocked ? 'Open ' : 'View '}{book.title} <ArrowRight size={15} aria-hidden />
@@ -34,6 +36,7 @@ export function LockedWorkbook({ book }: { book: WorkbookOffer }) {
   return <>
     <Link href="/workbooks" className="text-button back"><ArrowLeft size={16} aria-hidden /> All workbooks</Link>
     <Heading title={book.title} subtitle={book.course?.subtitle ?? book.summary} />
+    <CourseCover coverId={book.course?.coverId} />
     <section className="panel form-panel account-panel">
       <p className="locked"><LockKeyhole size={16} aria-hidden /> Purchase required</p>
       <h2 className="workbook-price">{offerPrice(book)}</h2>

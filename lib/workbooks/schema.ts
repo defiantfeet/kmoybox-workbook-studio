@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { richTextSchema } from './rich-text';
 import { findModule } from '../becoming/catalog';
 
 export const slugSchema = z.string().trim().min(1).max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and single hyphens.');
@@ -6,7 +7,7 @@ const title = z.string().trim().min(1).max(120);
 const prompt = z.string().trim().min(1).max(600);
 const id = z.uuid();
 const block = z.discriminatedUnion('kind', [
-  z.object({ id, kind: z.literal('lesson'), body: z.string().trim().min(1).max(6000) }),
+  z.object({ id, kind: z.literal('lesson'), body: z.string().trim().min(1).max(6000), rich: richTextSchema.optional() }),
   z.object({ id, kind: z.literal('reflection'), prompt, guided: z.literal(true).optional() }),
   z.object({ id, kind: z.literal('choice'), prompt, options: z.array(z.object({ id, label: title })).min(2).max(8) }),
   z.object({ id, kind: z.literal('rating'), prompt, max: z.number().int().min(2).max(10), low: title, high: title }),
@@ -14,6 +15,8 @@ const block = z.discriminatedUnion('kind', [
 ]);
 
 export const courseSchema = z.object({
+  category: z.string().trim().max(120).optional(),
+  coverId: z.uuid().optional(),
   subtitle: z.string().trim().min(1).max(160),
   collection: title,
   volume: z.string().trim().min(1).max(20),
@@ -60,7 +63,7 @@ export type ModuleContent = z.infer<typeof moduleSchema>;
 export type Block = z.infer<typeof block>;
 export type Exercise = Exclude<Block, { kind: 'lesson' }>;
 export type WorkbookMetadata = z.infer<typeof workbookSchema>;
-export type WorkbookRecord = WorkbookMetadata & { sample: boolean; course?: Course | null };
+export type WorkbookRecord = WorkbookMetadata & { sample: boolean; course?: Course | null; course_visibility?: 'available' | 'unpublished' | 'archived' };
 export type WorkbookOffer = WorkbookRecord & {
   requires_purchase: boolean; unlocked: boolean; owned: boolean; amount: number | null; currency: string | null;
 };

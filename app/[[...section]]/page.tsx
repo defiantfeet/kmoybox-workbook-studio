@@ -18,7 +18,7 @@ import { demo, supabase } from '../../lib/session';
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; saved?: string; attach?: string; checkout?: string }>;
+  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string }>;
 }) {
   const { section = [] } = await params;
   const [current = 'dashboard', slug] = section;

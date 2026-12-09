@@ -5,19 +5,12 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import type { ActionState } from '../actions';
 import { account } from '../data';
+import { imageType } from '../raster-image';
 import { demo } from '../session';
 import { readTimeline, timelineImageLimit, timelinePath } from './timeline';
 
 const error = (message: string): ActionState => ({ message, error: true });
 const validRecord = (id: string, revision: string) => z.uuid().safeParse(id).success && z.iso.datetime({ offset: true }).safeParse(revision).success;
-
-function imageType(data: Buffer) {
-  if (data.length < 12) return null;
-  if (data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
-  if (data[0] === 255 && data[1] === 216 && data[2] === 255) return 'image/jpeg';
-  if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
-  return null;
-}
 
 export async function saveTimeline(id: string, revision: string, _: ActionState, form: FormData): Promise<ActionState> {
   if (demo) return error('Sign in to save a private event.');

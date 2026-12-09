@@ -618,3 +618,14 @@ fieldset.exercise-options { display: grid; gap: 10px; }
 .central-rule summary { font-weight:600; }
 .central-rule[open] > summary { margin-bottom:.65rem; }
 .central-rule .habit-check { margin-bottom:.65rem; }
+
+.course-cover { display: block; width: 100%; height: auto; max-height: 22rem; object-fit: contain; border-radius: 14px; }
+.course-builder-grid { align-items: start; min-width: 0; }
+.course-builder-grid > * { min-width: 0; }
+.course-builder-grid input[type=file] { max-width: 100%; }
+.course-builder-grid .editor-list > li { flex-wrap: wrap; }
+.rich-editor-input { min-height: 8rem; padding: .8rem; border: 1px solid var(--line, #dbcfc9); border-radius: 10px; overflow-wrap: anywhere; }
+.rich-editor-input:focus-visible { outline: 2px solid var(--ink-rose); outline-offset: 2px; }
+.rich-editor-input ul, .rich-text ul { list-style: disc; padding-inline-start: 1.5rem; }
+.rich-editor-input ol, .rich-text ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.rich-editor .actions { flex-wrap: wrap; }

@@ -12,13 +12,19 @@ export async function editorAccess() {
   return session;
 }
 
+export async function syncCourseReleases(client: NonNullable<Awaited<ReturnType<typeof account>>['client']>) {
+  const { error } = await client.rpc('sync_course_releases');
+  if (error) throw new Error('Scheduled course releases could not be checked.');
+}
+
 export async function workbookLibrary(): Promise<WorkbookOffer[]> {
   if (demo) {
     const { books, modules } = await readDemoWorkbooks();
-    return books.filter(book => modules.some(item => item.workbook_slug === book.slug && item.published))
-      .map(book => ({ ...book, requires_purchase: false, unlocked: true, owned: false, amount: null, currency: null }));
+    return books.filter(book => (!book.course || !book.course_visibility || book.course_visibility === 'available') && modules.some(item => item.workbook_slug === book.slug && item.published))
+      .map(book => ({ ...book, requires_purchase: false, unlocked: true, owned: false, amount: book.demoPrice || null, currency: book.demoPrice ? 'usd' : null }));
   }
   const { client } = await account();
+  await syncCourseReleases(client);
   const { data, error } = await client.rpc('workbook_storefront');
   if (error) throw new Error('The workbook library could not load.');
   const offers = ((data ?? []) as WorkbookOffer[]).filter(book => !book.sample);
@@ -37,11 +43,13 @@ export async function publishedWorkbook(slug: string) {
   if (demo) {
     const state = await readDemoWorkbooks();
     book = state.books.find(item => item.slug === slug);
+    if (book?.course && book.course_visibility && book.course_visibility !== 'available') return null;
     modules = state.modules.flatMap(item => item.workbook_slug === slug && item.published
       ? [{ id: item.id, content: item.published, revision: item.revision }] : []);
     responses = state.progress;
   } else {
     const { client, user } = await account();
+    await syncCourseReleases(client);
     const access = await client.rpc('engine_can_read_workbook', { book_slug: slug });
     if (access.error) throw new Error('Workbook access could not be checked.');
     if (access.data !== true) return null;
@@ -67,17 +75,20 @@ export async function publishedWorkbook(slug: string) {
   };
 }
 
-export async function editorLibrary() {
+export async function editorLibrary(slug?: string) {
   if (demo) return readDemoWorkbooks();
   const { client } = await editorAccess();
+  await syncCourseReleases(client);
+  const booksQuery = client.from('engine_workbooks').select('slug,title,summary,sample,course,course_visibility').order('title');
   const [books, drafts, published] = await Promise.all([
-    client.from('engine_workbooks').select('slug,title,summary,sample,course').order('title'),
-    client.from('engine_module_drafts').select('id,workbook_slug,content,edit_version'),
-    client.from('engine_modules').select('id,content,revision'),
+    slug ? booksQuery.eq('slug', slug) : booksQuery,
+    slug ? client.from('engine_module_drafts').select('id,workbook_slug,content,edit_version').eq('workbook_slug', slug) : null,
+    slug ? client.from('engine_modules').select('id,content,revision').eq('workbook_slug', slug) : null,
   ]);
-  if (books.error || drafts.error || published.error) throw new Error('The workbook editor could not load.');
-  const modules: ModuleRecord[] = (drafts.data ?? []).map(draft => {
-    const version = published.data?.find(item => item.id === draft.id);
+  if (books.error || drafts?.error || published?.error) throw new Error('The workbook editor could not load.');
+  const liveById = new Map(published?.data?.map(item => [item.id, item]));
+  const modules: ModuleRecord[] = (drafts?.data ?? []).map(draft => {
+    const version = liveById.get(draft.id);
     return { id: draft.id, workbook_slug: draft.workbook_slug, draft: draft.content, edit_version: draft.edit_version,
       published: version?.content ?? null, revision: version?.revision ?? 0 };
   });

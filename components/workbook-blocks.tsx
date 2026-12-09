@@ -1,3 +1,4 @@
+import { RichText } from './rich-text';
 import Link from 'next/link';
 import { findModule } from '../lib/becoming/catalog';
 import type { AnswerValue, Block, ModuleContent } from '../lib/workbooks/schema';
@@ -10,6 +11,7 @@ export function WorkbookBlocks({ content, answers = {} }: {
     const answer = answers[block.id];
     const selected = typeof answer === 'string' ? answer : '';
     if (block.kind === 'lesson') {
+      if (block.rich?.length) return <RichText key={block.id} lines={block.rich} />;
       return <div className="module-lesson" key={block.id}>{block.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>;
     }
     if (block.kind === 'reflection') {

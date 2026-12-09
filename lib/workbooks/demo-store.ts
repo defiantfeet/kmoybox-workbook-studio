@@ -7,7 +7,11 @@ import { moduleSchema, type ModuleProgress, type ModuleRecord, type WorkbookReco
 
 import { beyondTheBoxDraft } from './course-draft';
 
-type DemoState = { books: WorkbookRecord[]; modules: ModuleRecord[]; progress: ModuleProgress[]; journal?: Journal[]; goals?: Goal[]; milestones?: Milestone[]; activity?: GoalActivity[]; legacyAnswers?: Answer[] };
+import type { CourseBuilderState, CourseRelease } from './course-builder-model';
+
+export type DemoState = { books: (WorkbookRecord & { demoPrice?: number })[];
+  builders?: Record<string, CourseBuilderState & { release?: CourseRelease }>;
+  covers?: Record<string, { mime: string; image: string; slug: string }>; modules: ModuleRecord[]; progress: ModuleProgress[]; journal?: Journal[]; goals?: Goal[]; milestones?: Milestone[]; activity?: GoalActivity[]; legacyAnswers?: Answer[] };
 
 function initialState(): DemoState {
   const { book, drafts } = beyondTheBoxDraft();
@@ -41,6 +45,13 @@ function snapshot(id: string | undefined): DemoState {
     state.books.push(book);
     state.modules.push(...drafts);
   }
+  for (const [slug, builder] of Object.entries(state.builders ?? {})) {
+    if (!builder.release || !builder.release_at || Date.parse(builder.release_at) > Date.now()) continue;
+    applyDemoCourseRelease(state, slug, builder.release);
+    builder.release = undefined;
+    builder.release_at = null;
+    builder.version++;
+  }
   return state;
 }
 
@@ -65,5 +76,21 @@ export async function changeDemoWorkbooks<T>(change: (state: DemoState) => T): P
   } catch (error) {
     if (database.isTransaction) database.exec('rollback');
     throw error;
+  }
+}
+
+export function applyDemoCourseRelease(state: DemoState, slug: string, release: CourseRelease) {
+  const book = state.books.find(item => item.slug === slug);
+  if (!book) return;
+  book.course_visibility = 'available';
+  if (release.settings) {
+    const { title, summary, course, amount } = release.settings;
+    Object.assign(book, { title, summary, course, demoPrice: amount });
+  }
+  for (const lesson of release.lessons) {
+    const item = state.modules.find(unit => unit.id === lesson.id);
+    if (!item) continue;
+    item.published = lesson.content;
+    item.revision = lesson.revision;
   }
 }

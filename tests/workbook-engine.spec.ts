@@ -181,7 +181,7 @@ test('an editor can create another course and save its first lesson', async ({ p
   await page.getByLabel('Learning objective').fill('Name one value that can guide a choice.');
   await page.getByLabel('Interactive growth tool').selectOption('values-assessment');
   await page.getByLabel('Affirmation').fill('I can choose a direction.');
-  await page.getByLabel('Lesson text').fill('A value can give a decision direction.');
+  await page.getByRole('textbox', { name: 'Educational content' }).fill('A value can give a decision direction.');
   const prompts = page.getByLabel('Question or prompt');
   await prompts.nth(0).fill('Name a choice.');
   await prompts.nth(1).fill('Which value matters here?');

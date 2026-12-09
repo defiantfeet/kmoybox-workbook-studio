@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { saveModuleDraft } from '../lib/workbooks/actions';
 import { moduleSchema, type Block, type ModuleContent } from '../lib/workbooks/schema';
 import { modules as growthTools } from '../lib/becoming/catalog';
+import { RichTextEditor } from './rich-text-editor';
+import type { CourseGroup } from '../lib/workbooks/course-builder-model';
 import { WorkbookBlocks } from './workbook-blocks';
 
 const blockLabels: Record<Block['kind'], string> = {
@@ -25,8 +27,8 @@ function newBlock(kind: Block['kind']): Block {
   }
 }
 
-export function ModuleEditor({ slug, id, version, initial, course }: {
-  slug: string; id: string | null; version: number; initial: ModuleContent; course: boolean;
+export function ModuleEditor({ slug, id, version, initial, course, groups }: {
+  slug: string; id: string | null; version: number; initial: ModuleContent; course: boolean; groups?: CourseGroup[];
 }) {
   const [content, setContent] = useState(initial);
   const lesson = content.courseLesson;
@@ -100,8 +102,16 @@ export function ModuleEditor({ slug, id, version, initial, course }: {
           }} /></label>}
         <div className="editor-fields">
           <label>{course ? 'Lesson title' : 'Module title'}<input required maxLength={120} value={content.title} onChange={event => patch('title', event.target.value)} /></label>
-          <label>{course ? 'Module title' : 'Chapter title'}<input required maxLength={120} list="workbook-chapters" value={content.chapter} onChange={event => patch('chapter', event.target.value)} /></label>
-          <label>{course ? 'Module order' : 'Chapter order'}<input type="number" min={1} max={999} required value={content.chapterOrder || ''} onChange={event => patch('chapterOrder', Number(event.target.value))} /></label>
+          {course && groups?.length ? <label>Module<select value={content.chapterOrder} onChange={event => {
+            const chosen = groups.find(group => group.order === Number(event.target.value));
+            if (!chosen) return;
+            setContent(current => ({ ...current, chapter: chosen.title, chapterOrder: chosen.order }));
+            setPreview(null);
+            setPreviewError('');
+          }}>{groups.map(group => <option key={group.id} value={group.order}>{group.title}</option>)}</select></label> : <>
+            <label>{course ? 'Module title' : 'Chapter title'}<input required maxLength={120} list="workbook-chapters" value={content.chapter} onChange={event => patch('chapter', event.target.value)} /></label>
+            <label>{course ? 'Module order' : 'Chapter order'}<input type="number" min={1} max={999} required value={content.chapterOrder || ''} onChange={event => patch('chapterOrder', Number(event.target.value))} /></label>
+          </>}
           <label>{course ? 'Lesson order' : 'Module order'}<input type="number" min={1} max={999} required value={content.order || ''} onChange={event => patch('order', Number(event.target.value))} /></label>
         </div>
         {lesson && <div className="editor-fields">
@@ -128,7 +138,9 @@ export function ModuleEditor({ slug, id, version, initial, course }: {
               <button type="button" className="secondary" aria-label={'Remove block ' + (index + 1)} onClick={() => patch('blocks', content.blocks.filter(item => item.id !== block.id))}><X size={16} aria-hidden /></button>
             </div>
             {block.kind === 'lesson'
-              ? <label>Lesson text<textarea required maxLength={6000} rows={5} value={block.body} onChange={event => updateBlock(block.id, { ...block, body: event.target.value })} /></label>
+              ? course ? <RichTextEditor id={'lesson-' + block.id} body={block.body} value={block.rich}
+                onChange={(body, rich) => updateBlock(block.id, { ...block, body, rich })} />
+              : <label>Lesson text<textarea required maxLength={6000} rows={5} value={block.body} onChange={event => updateBlock(block.id, { ...block, body: event.target.value })} /></label>
               : <label>Question or prompt<textarea required maxLength={600} rows={2} value={block.prompt} onChange={event => updateBlock(block.id, { ...block, prompt: event.target.value })} /></label>}
             {course && block.kind === 'reflection' && <label>Purpose<select value={block.guided ? 'guided' : 'reflection'}
               onChange={event => updateBlock(block.id, { ...block, guided: event.target.value === 'guided' ? true : undefined })}>

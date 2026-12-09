@@ -6,6 +6,7 @@ import { demo } from '../session';
 import { accountAdmin } from '../auth/credentials';
 import { authURL } from '../auth/recovery';
 import type { ActionState } from '../actions';
+import { syncCourseReleases } from '../workbooks/repository';
 import { slugSchema } from '../workbooks/schema';
 import { testStripe, webhookSecret } from './stripe';
 
@@ -21,7 +22,8 @@ export async function startWorkbookCheckout(slug: string): Promise<ActionState> 
   const successURL = authURL('/purchases?checkout=complete');
   const cancelURL = authURL('/workbooks/' + slug);
   if (!successURL || !cancelURL) return { message: 'Checkout is temporarily unavailable.', error: true };
-  const { user } = await account();
+  const { user, client } = await account();
+  await syncCourseReleases(client);
   const stripe = testStripe();
   const admin = accountAdmin();
   if (!stripe || !admin || !webhookSecret()) return error('Test Checkout is unavailable.');
