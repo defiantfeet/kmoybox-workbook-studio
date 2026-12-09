@@ -10,10 +10,16 @@ import { Heading, Meter, ProductCard } from './studio';
 
 export function Workbooks({ data, library = false, engineLibrary = [] }: { data: StudioData; library?: boolean; engineLibrary?: WorkbookOffer[] }) {
   const products = library ? data.products.filter(product => data.purchased.includes(product.slug)) : data.products;
+  const courses = engineLibrary.filter(book => book.course);
+  const workbooks = engineLibrary.filter(book => !book.course);
   return <>
     <Heading title={library ? 'My Library' : 'Workbooks'} subtitle={library ? 'Revisit the digital products you own.' : 'Guided exercises for the things you’re working through.'} />
-    {engineLibrary.length > 0 && <section aria-label="Interactive workbooks" className="product-grid engine-library">
-      {engineLibrary.map(book => <WorkbookOfferCard key={book.slug} book={book} />)}
+    {workbooks.length > 0 && <section aria-label="Interactive workbooks" className="product-grid engine-library">
+      {workbooks.map(book => <WorkbookOfferCard key={book.slug} book={book} />)}
+    </section>}
+    {courses.length > 0 && <section aria-labelledby="course-catalog" className="dashboard-section">
+      <div className="section-head"><h2 id="course-catalog">Courses</h2></div>
+      <div className="product-grid engine-library">{courses.map(book => <WorkbookOfferCard key={book.slug} book={book} />)}</div>
     </section>}
     {products.length ? <div className="product-grid">{products.map(product => <ProductCard key={product.slug} product={product} data={data} />)}</div>
       : !engineLibrary.length && <p className="panel empty">{library ? 'Purchased products will appear here.' : 'Workbooks will appear here when available.'} <Link href="/workbooks">Browse workbooks</Link></p>}

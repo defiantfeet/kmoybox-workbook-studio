@@ -21,7 +21,8 @@ export function WorkbookOfferCard({ book }: { book: WorkbookOffer }) {
   return <article className="panel form-panel">
     {book.sample && <p className="eyebrow">Demonstration workbook</p>}
     <h2>{book.title}</h2>
-    <p>{book.summary}</p>
+    <p>{book.course?.subtitle ?? book.summary}</p>
+    {book.course && <p className="muted">{book.course.durationDays} days · {book.course.difficulty}</p>}
     <p className="workbook-price">{offerPrice(book)}{book.owned && ' · Purchased'}</p>
     <Link className="text-button" href={'/workbooks/' + book.slug}>
       {book.unlocked ? 'Open ' : 'View '}{book.title} <ArrowRight size={15} aria-hidden />
@@ -32,7 +33,7 @@ export function WorkbookOfferCard({ book }: { book: WorkbookOffer }) {
 export function LockedWorkbook({ book }: { book: WorkbookOffer }) {
   return <>
     <Link href="/workbooks" className="text-button back"><ArrowLeft size={16} aria-hidden /> All workbooks</Link>
-    <Heading title={book.title} subtitle={book.summary} />
+    <Heading title={book.title} subtitle={book.course?.subtitle ?? book.summary} />
     <section className="panel form-panel account-panel">
       <p className="locked"><LockKeyhole size={16} aria-hidden /> Purchase required</p>
       <h2 className="workbook-price">{offerPrice(book)}</h2>

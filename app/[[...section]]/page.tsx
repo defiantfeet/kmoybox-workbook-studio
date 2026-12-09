@@ -10,7 +10,7 @@ import { Dashboard } from '../../components/dashboard';
 import { Account } from '../../components/account';
 import { ContentEditor } from '../../components/content-editor';
 import { WorkbookEngine } from '../../components/workbook-engine';
-import { canEditWorkbooks, completedModuleCount, publishedWorkbook, workbookLibrary } from '../../lib/workbooks/repository';
+import { canEditWorkbooks, completedEngineCounts, publishedWorkbook, workbookLibrary } from '../../lib/workbooks/repository';
 import { dashboardReflection } from '../../lib/becoming/content-data';
 import { studioDay } from '../../lib/model';
 import { studio } from '../../lib/data';
@@ -47,7 +47,7 @@ export default async function Page({ params, searchParams }: {
   ]);
   const offer = engineLibrary.find(book => book.slug === slug);
   return <Shell current={current} name={name} sample={demo}>
-    {current === 'dashboard' && reflection && <Dashboard name={name} data={data} now={now} engineLibrary={engineLibrary} reflection={reflection} completedModules={await completedModuleCount()} />}
+    {current === 'dashboard' && reflection && <Dashboard name={name} data={data} now={now} engineLibrary={engineLibrary} reflection={reflection} {...await completedEngineCounts()} />}
     {current === 'workbooks' && (engineBook ? <WorkbookEngine workbook={engineBook} selected={query.module} />
       : offer && !offer.unlocked ? <LockedWorkbook book={offer} />
       : slug ? <Workbook slug={slug} data={data} /> : <Workbooks data={data} engineLibrary={engineLibrary} />)}

@@ -5,15 +5,18 @@ import type { Answer, Goal, GoalActivity, Journal, Milestone } from '../model';
 import example from '../../content/the-dancer-mindset.json';
 import { moduleSchema, type ModuleProgress, type ModuleRecord, type WorkbookRecord } from './schema';
 
+import { beyondTheBoxDraft } from './course-draft';
+
 type DemoState = { books: WorkbookRecord[]; modules: ModuleRecord[]; progress: ModuleProgress[]; journal?: Journal[]; goals?: Goal[]; milestones?: Milestone[]; activity?: GoalActivity[]; legacyAnswers?: Answer[] };
 
 function initialState(): DemoState {
+  const { book, drafts } = beyondTheBoxDraft();
   return {
-    books: [{ ...example.workbook, sample: true }],
-    modules: example.modules.map(({ id, content }) => {
+    books: [{ ...example.workbook, sample: true }, book],
+    modules: [...drafts, ...example.modules.map(({ id, content }) => {
       const draft = moduleSchema.parse(content);
       return { id, workbook_slug: example.workbook.slug, draft, published: draft, revision: 1, edit_version: 1 };
-    }),
+    })],
     progress: [],
   };
 }
@@ -31,7 +34,14 @@ function db() {
 function snapshot(id: string | undefined): DemoState {
   if (!id) return initialState();
   const row = db().prepare('select state from sessions where id = ?').get(id);
-  return row ? JSON.parse(String(row.state)) as DemoState : initialState();
+  if (!row) return initialState();
+  const state = JSON.parse(String(row.state)) as DemoState;
+  const { book, drafts } = beyondTheBoxDraft();
+  if (!state.books.some(item => item.slug === book.slug)) {
+    state.books.push(book);
+    state.modules.push(...drafts);
+  }
+  return state;
 }
 
 const cookie = 'studio-workbook-session';

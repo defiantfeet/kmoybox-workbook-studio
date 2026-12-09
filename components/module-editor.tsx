@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { saveModuleDraft } from '../lib/workbooks/actions';
 import { moduleSchema, type Block, type ModuleContent } from '../lib/workbooks/schema';
+import { modules as growthTools } from '../lib/becoming/catalog';
 import { WorkbookBlocks } from './workbook-blocks';
 
 const blockLabels: Record<Block['kind'], string> = {
@@ -24,10 +25,11 @@ function newBlock(kind: Block['kind']): Block {
   }
 }
 
-export function ModuleEditor({ slug, id, version, initial }: {
-  slug: string; id: string | null; version: number; initial: ModuleContent;
+export function ModuleEditor({ slug, id, version, initial, course }: {
+  slug: string; id: string | null; version: number; initial: ModuleContent; course: boolean;
 }) {
   const [content, setContent] = useState(initial);
+  const lesson = content.courseLesson;
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [kind, setKind] = useState<Block['kind']>('lesson');
@@ -66,6 +68,10 @@ export function ModuleEditor({ slug, id, version, initial }: {
         setPreviewError(issue.path.join(' · ') + ': ' + issue.message);
         return;
       }
+      if (course !== Boolean(parsed.data.courseLesson)) {
+        setPreviewError('Choose a JSON file for this content type.');
+        return;
+      }
       setContent(parsed.data);
     } catch {
       setPreviewError('Choose a valid module JSON file.');
@@ -86,21 +92,36 @@ export function ModuleEditor({ slug, id, version, initial }: {
   return <>
     <form action={submit} className="stack">
       <fieldset disabled={pending || !ready}>
-        {!id && <label>Import a module from JSON (optional)<input type="file" accept=".json,application/json"
+        {!id && <label>Import {course ? 'a lesson' : 'a module'} from JSON (optional)<input type="file" accept=".json,application/json"
           onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (file) void importModule(file);
           }} /></label>}
         <div className="editor-fields">
-          <label>Module title<input required maxLength={120} value={content.title} onChange={event => patch('title', event.target.value)} /></label>
-          <label>Chapter title<input required maxLength={120} list="workbook-chapters" value={content.chapter} onChange={event => patch('chapter', event.target.value)} /></label>
-          <label>Chapter order<input type="number" min={1} max={999} required value={content.chapterOrder || ''} onChange={event => patch('chapterOrder', Number(event.target.value))} /></label>
-          <label>Module order<input type="number" min={1} max={999} required value={content.order || ''} onChange={event => patch('order', Number(event.target.value))} /></label>
+          <label>{course ? 'Lesson title' : 'Module title'}<input required maxLength={120} value={content.title} onChange={event => patch('title', event.target.value)} /></label>
+          <label>{course ? 'Module title' : 'Chapter title'}<input required maxLength={120} list="workbook-chapters" value={content.chapter} onChange={event => patch('chapter', event.target.value)} /></label>
+          <label>{course ? 'Module order' : 'Chapter order'}<input type="number" min={1} max={999} required value={content.chapterOrder || ''} onChange={event => patch('chapterOrder', Number(event.target.value))} /></label>
+          <label>{course ? 'Lesson order' : 'Module order'}<input type="number" min={1} max={999} required value={content.order || ''} onChange={event => patch('order', Number(event.target.value))} /></label>
         </div>
+        {lesson && <div className="editor-fields">
+          <label>Learning objective<textarea required maxLength={500} rows={2} value={lesson.objective}
+            onChange={event => patch('courseLesson', { ...lesson, objective: event.target.value })} /></label>
+          <label>Estimated minutes<input type="number" required min={1} max={180} value={lesson.durationMinutes || ''}
+            onChange={event => patch('courseLesson', { ...lesson, durationMinutes: Number(event.target.value) })} /></label>
+          <label>Interactive growth tool<select required value={lesson.growthTool}
+            onChange={event => patch('courseLesson', { ...lesson, growthTool: event.target.value })}>
+            <option value="">Choose a tool</option>
+            {growthTools.map(tool => <option key={tool.slug} value={tool.slug}>{tool.title}</option>)}
+          </select></label>
+          <label>Affirmation<textarea required maxLength={500} rows={2} value={lesson.affirmation}
+            onChange={event => patch('courseLesson', { ...lesson, affirmation: event.target.value })} /></label>
+        </div>}
         <div className="stack">
           {content.blocks.map((block, index) => <fieldset key={block.id} className="editor-block">
-            <legend>{index + 1}. {blockLabels[block.kind]}</legend>
+            <legend>{index + 1}. {course && block.kind === 'lesson' ? 'Educational content'
+              : course && block.kind === 'goal' ? 'Action assignment'
+              : course && block.kind === 'reflection' && block.guided ? 'Guided exercise' : blockLabels[block.kind]}</legend>
             <div className="actions editor-tools">
               <button type="button" className="secondary" aria-label={'Move block ' + (index + 1) + ' up'} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={16} aria-hidden /></button>
               <button type="button" className="secondary" aria-label={'Move block ' + (index + 1) + ' down'} disabled={index === content.blocks.length - 1} onClick={() => move(index, 1)}><ArrowDown size={16} aria-hidden /></button>
@@ -109,6 +130,10 @@ export function ModuleEditor({ slug, id, version, initial }: {
             {block.kind === 'lesson'
               ? <label>Lesson text<textarea required maxLength={6000} rows={5} value={block.body} onChange={event => updateBlock(block.id, { ...block, body: event.target.value })} /></label>
               : <label>Question or prompt<textarea required maxLength={600} rows={2} value={block.prompt} onChange={event => updateBlock(block.id, { ...block, prompt: event.target.value })} /></label>}
+            {course && block.kind === 'reflection' && <label>Purpose<select value={block.guided ? 'guided' : 'reflection'}
+              onChange={event => updateBlock(block.id, { ...block, guided: event.target.value === 'guided' ? true : undefined })}>
+              <option value="reflection">Reflection prompt</option><option value="guided">Guided exercise</option>
+            </select></label>}
             {block.kind === 'choice' && <div className="stack">
               {block.options.map((option, optionIndex) => <div className="editor-option" key={option.id}>
                 <label>Option {optionIndex + 1}<input required maxLength={120} value={option.label} onChange={event =>
@@ -127,24 +152,24 @@ export function ModuleEditor({ slug, id, version, initial }: {
           </fieldset>)}
           <div className="editor-option">
             <label>Block type<select value={kind} onChange={event => setKind(event.target.value as Block['kind'])}>
-              {Object.entries(blockLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              {Object.entries(blockLabels).map(([key, label]) => <option key={key} value={key}>{course && key === 'lesson' ? 'Educational content' : course && key === 'goal' ? 'Action assignment' : label}</option>)}
             </select></label>
             <button type="button" className="secondary" disabled={content.blocks.length >= 24} onClick={() => patch('blocks', [...content.blocks, newBlock(kind)])}><Plus size={16} aria-hidden /> Add block</button>
           </div>
         </div>
         <div className="actions">
           <button className="primary" type="submit">Save draft</button>
-          <button className="secondary" type="button" onClick={showPreview}>Preview module</button>
+          <button className="secondary" type="button" onClick={showPreview}>Preview {course ? 'lesson' : 'module'}</button>
         </div>
       </fieldset>
       {result.message && <p className="error" role="alert">{result.message}</p>}
       {previewError && <p className="error" role="alert">{previewError}</p>}
     </form>
     {preview && <section className="editor-preview" aria-labelledby="module-preview">
-      <h3 id="module-preview">Module preview</h3>
+      <h3 id="module-preview">{course ? 'Lesson' : 'Module'} preview</h3>
       <p className="eyebrow">{preview.chapter}</p>
       <h4 className="preview-title">{preview.title}</h4>
-      <fieldset disabled aria-label="Read-only module preview"><WorkbookBlocks content={preview} /></fieldset>
+      <fieldset disabled aria-label={course ? 'Read-only lesson preview' : 'Read-only module preview'}><WorkbookBlocks content={preview} /></fieldset>
     </section>}
   </>;
 }

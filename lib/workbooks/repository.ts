@@ -21,7 +21,13 @@ export async function workbookLibrary(): Promise<WorkbookOffer[]> {
   const { client } = await account();
   const { data, error } = await client.rpc('workbook_storefront');
   if (error) throw new Error('The workbook library could not load.');
-  return ((data ?? []) as WorkbookOffer[]).filter(book => !book.sample);
+  const offers = ((data ?? []) as WorkbookOffer[]).filter(book => !book.sample);
+  if (!offers.length) return offers;
+  const { data: details, error: courseError } = await client.from('engine_workbooks')
+    .select('slug,course').in('slug', offers.map(book => book.slug)).not('course', 'is', null);
+  if (courseError) throw new Error('Course details could not load.');
+  const courses = new Map(details?.map(book => [book.slug, book.course]));
+  return offers.map(book => ({ ...book, course: courses.get(book.slug) }));
 }
 
 export async function publishedWorkbook(slug: string) {
@@ -40,7 +46,7 @@ export async function publishedWorkbook(slug: string) {
     if (access.error) throw new Error('Workbook access could not be checked.');
     if (access.data !== true) return null;
     const { data, error } = await client.from('engine_workbooks')
-      .select('slug,title,summary,sample,engine_modules(id,content,revision)').eq('slug', slug).maybeSingle();
+      .select('slug,title,summary,sample,course,engine_modules(id,content,revision)').eq('slug', slug).maybeSingle();
     if (error) throw new Error('The workbook could not load.');
     if (!data || data.sample) return null;
     book = data;
@@ -65,7 +71,7 @@ export async function editorLibrary() {
   if (demo) return readDemoWorkbooks();
   const { client } = await editorAccess();
   const [books, drafts, published] = await Promise.all([
-    client.from('engine_workbooks').select('slug,title,summary,sample').order('title'),
+    client.from('engine_workbooks').select('slug,title,summary,sample,course').order('title'),
     client.from('engine_module_drafts').select('id,workbook_slug,content,edit_version'),
     client.from('engine_modules').select('id,content,revision'),
   ]);
@@ -85,15 +91,28 @@ export async function canEditWorkbooks() {
   return !!data;
 }
 
-export async function completedModuleCount() {
+export async function completedEngineCounts() {
+  const counts = { completedModules: 0, completedLessons: 0 };
   if (demo) {
-    const { modules, progress } = await readDemoWorkbooks();
-    return progress.filter(item => item.completed && modules.some(module =>
-      module.id === item.module_id && module.published && module.revision === item.revision)).length;
+    const { books, modules, progress } = await readDemoWorkbooks();
+    for (const item of progress) {
+      const unit = modules.find(module => module.id === item.module_id && module.published && module.revision === item.revision);
+      if (!item.completed || !unit) continue;
+      if (books.some(book => book.slug === unit.workbook_slug && book.course)) counts.completedLessons++;
+      else counts.completedModules++;
+    }
+  } else {
+    const { client, user } = await account();
+    const { data, error } = await client.from('engine_progress')
+      .select('revision,engine_modules!inner(revision,engine_workbooks!inner(course))')
+      .eq('user_id', user.id).eq('completed', true);
+    if (error) throw new Error('Workbook progress could not load.');
+    for (const item of data ?? []) {
+      const unit = item.engine_modules as unknown as { revision: number; engine_workbooks: { course: unknown } };
+      if (item.revision !== unit.revision) continue;
+      if (unit.engine_workbooks.course) counts.completedLessons++;
+      else counts.completedModules++;
+    }
   }
-  const { client, user } = await account();
-  const { data, error } = await client.from('engine_progress').select('revision,engine_modules!inner(revision)')
-    .eq('user_id', user.id).eq('completed', true);
-  if (error) throw new Error('Workbook progress could not load.');
-  return (data ?? []).filter(item => item.revision === (item.engine_modules as unknown as { revision: number }).revision).length;
+  return counts;
 }

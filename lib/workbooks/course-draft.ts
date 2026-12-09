@@ -1,0 +1,29 @@
+import { courseOutlineValid, courseSchema, moduleSchema, workbookSchema } from './schema';
+import { beyondTheBox } from '../../content/beyond-the-box';
+
+export function beyondTheBoxDraft() {
+  const book = {
+    ...workbookSchema.parse(beyondTheBox),
+    course: courseSchema.parse(beyondTheBox.course),
+    sample: false,
+  };
+  const drafts = beyondTheBox.modules.flatMap(([chapter, lessons], chapterIndex) =>
+    lessons.map(([title, objective, durationMinutes, body, guided, growthTool, reflection, action, affirmation], lessonIndex) => {
+      const position = chapterIndex * 100 + lessonIndex;
+      // These IDs remain stable when copy or ordering changes in the editor.
+      const id = (block: number) => 'b7b00100-62d9-46ba-a8fd-' + String(position * 10 + block).padStart(12, '0');
+      const content = moduleSchema.parse({
+        format: 1, title, chapter, chapterOrder: chapterIndex + 1, order: lessonIndex + 1,
+        courseLesson: { objective, durationMinutes, growthTool, affirmation },
+        blocks: [
+          { id: id(1), kind: 'lesson', body },
+          { id: id(2), kind: 'reflection', prompt: guided, guided: true },
+          { id: id(3), kind: 'reflection', prompt: reflection },
+          { id: id(4), kind: 'goal', prompt: action },
+        ],
+      });
+      return { id: id(0), workbook_slug: book.slug, draft: content, edit_version: 1, published: null, revision: 0 };
+    }));
+  if (!courseOutlineValid(drafts.map(item => item.draft))) throw new Error('Invalid Beyond the Box course outline.');
+  return { book, drafts };
+}

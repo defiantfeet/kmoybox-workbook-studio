@@ -8,7 +8,7 @@ import { WorkbookOfferCard } from './storefront';
 import type { WorkbookOffer } from '../lib/workbooks/schema';
 import { Meter, ProductCard, WorkbookCover } from './studio';
 
-export function Dashboard({ name, data, now, completedModules, engineLibrary, reflection }: { name: string; data: StudioData; now: Date; completedModules: number; engineLibrary: WorkbookOffer[]; reflection: { prompt: string; reference: string } }) {
+export function Dashboard({ name, data, now, completedModules, completedLessons, engineLibrary, reflection }: { name: string; data: StudioData; now: Date; completedModules: number; completedLessons: number; engineLibrary: WorkbookOffer[]; reflection: { prompt: string; reference: string } }) {
   const available = data.products.filter(product => product.free || data.purchased.includes(product.slug));
   const interactive = engineLibrary.filter(book => book.unlocked);
   const workbooks = available.map(product => ({
@@ -56,7 +56,7 @@ export function Dashboard({ name, data, now, completedModules, engineLibrary, re
             </div>
           </article> : interactive.length ? <article className="panel form-panel">
             <h3>{interactive[0].title}</h3>
-            <Link className="primary" href={'/workbooks/' + interactive[0].slug}>Open workbook <ArrowRight size={16} aria-hidden /></Link>
+            <Link className="primary" href={'/workbooks/' + interactive[0].slug}>Open {interactive[0].course ? 'course' : 'workbook'} <ArrowRight size={16} aria-hidden /></Link>
           </article> : <p className="panel empty">You’re all caught up. <Link href="/workbooks">Browse workbooks</Link></p>}
         </section>
 
@@ -101,9 +101,10 @@ export function Dashboard({ name, data, now, completedModules, engineLibrary, re
 
     <section aria-labelledby="overview-title" className="dashboard-section">
       <div className="section-head"><h2 id="overview-title">Progress Overview</h2><Link className="text-button" href="/progress">View progress <ArrowRight size={15} aria-hidden /></Link></div>
-      {(milestones.length > 0 || completedModules > 0) && <div className="panel dashboard-milestones">
+      {(milestones.length > 0 || completedModules > 0 || completedLessons > 0) && <div className="panel dashboard-milestones">
         {milestones.length > 0 && <p>{milestones.filter(item => item.completed).length} of {milestones.length} milestones complete</p>}
         {completedModules > 0 && <p>{completedModules} workbook {completedModules === 1 ? 'module' : 'modules'} complete</p>}
+        {completedLessons > 0 && <p>{completedLessons} course {completedLessons === 1 ? 'lesson' : 'lessons'} complete</p>}
       </div>}
       <div className="metrics">{metrics.map(({ title, amount, icon: Icon, tone }) => <article className="panel metric" key={title}><span className={'metric-icon ' + tone}><Icon size={18} strokeWidth={1.7} aria-hidden /></span><strong>{amount}</strong><p>{title}</p></article>)}</div>
     </section>

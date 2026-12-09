@@ -18,7 +18,9 @@ export function WorkbookEngine({ workbook, selected }: { workbook: Workbook; sel
   if (!selected) redirect('/workbooks/' + book.slug + '?module=' + resume.id);
   const active = modules.find(item => item.id === selected);
   if (!active) notFound();
-  const chapterGroups = Map.groupBy(modules, item => item.content.chapter);
+  const course = book.course;
+  const unit = course ? 'lesson' : 'module';
+  const chapterGroups = Map.groupBy(modules, item => course ? item.content.chapterOrder : item.content.chapter);
   const finished = modules.filter(item => item.completed).length;
   const href = '/workbooks/' + book.slug;
   const activeIndex = modules.findIndex(item => item.id === active.id);
@@ -28,16 +30,18 @@ export function WorkbookEngine({ workbook, selected }: { workbook: Workbook; sel
   return <>
     <Link href="/workbooks" className="text-button back"><ArrowLeft size={16} aria-hidden /> All workbooks</Link>
     {book.sample && <p className="eyebrow workbook-sample">DEMONSTRATION WORKBOOK</p>}
-    <Heading title={book.title} subtitle={book.summary} />
+    <Heading title={book.title} subtitle={course?.subtitle ?? book.summary} />
+    {course && <p className="eyebrow">{course.collection} · Volume {course.volume} · {course.durationDays} days · {course.difficulty}</p>}
     <div className="panel progress-row">
-      <p>{finished} of {modules.length} modules complete</p>
-      <Meter label="Module completion" percent={Math.round(finished / modules.length * 100)} />
+      <p>{finished} of {modules.length} {unit === 'lesson' ? 'lessons' : 'modules'} complete</p>
+      <Meter label={course ? 'Lesson completion' : 'Module completion'} percent={Math.round(finished / modules.length * 100)} />
       <a className="text-button" href={studioPath('/workbook-pdf/' + book.slug)}><Download size={16} aria-hidden /> Download my responses (PDF)</a>
     </div>
     <div className="module-layout">
-      <nav className="panel module-outline" aria-label="Workbook chapters">
+      <nav className="panel module-outline" aria-label={course ? 'Course modules' : 'Workbook chapters'}>
         {Array.from(chapterGroups, ([chapter, entries]) => <div key={chapter}>
-          <h2>{chapter}</h2>
+          <h2>{entries[0].content.chapter}</h2>
+          {course && <p className="muted">{entries.filter(item => item.completed).length} of {entries.length} lessons complete</p>}
           <ul>{entries.map(item => <li key={item.id}><Link aria-current={item.id === active.id ? 'page' : undefined} href={href + '?module=' + item.id}>
             {item.content.title}<small>{item.completed ? 'Complete' : Object.keys(item.answers).length ? 'In progress' : 'Ready to start'}</small>
           </Link></li>)}</ul>
@@ -46,17 +50,17 @@ export function WorkbookEngine({ workbook, selected }: { workbook: Workbook; sel
       <section className="panel form-panel module-reader" aria-labelledby="module-title">
         <p className="eyebrow">{active.content.chapter}</p>
         <h2 id="module-title">{active.content.title}</h2>
-        {active.completed && <p className="module-complete">Module complete</p>}
+        {active.completed && <p className="module-complete">{course ? 'Lesson' : 'Module'} complete</p>}
         <StudioForm key={active.id + ':' + active.revision} action={saveModuleResponses.bind(null, book.slug, active.id, active.revision)} className="stack">
           <WorkbookBlocks content={active.content} answers={active.answers} />
           <div className="actions">
             <button type="submit" className="secondary" name="intent" value="save">Save responses</button>
-            <button type="submit" className="primary" name="intent" value="complete">{active.completed ? 'Save and keep complete' : 'Complete module'}</button>
+            <button type="submit" className="primary" name="intent" value="complete">{active.completed ? 'Save and keep complete' : 'Complete ' + unit}</button>
           </div>
         </StudioForm>
         <div className="module-travel">
-          {previous && <Link className="text-button" href={href + '?module=' + previous.id}><ArrowLeft size={15} aria-hidden /> Previous module</Link>}
-          {next && <Link className="text-button" href={href + '?module=' + next.id}>Next module <ArrowRight size={15} aria-hidden /></Link>}
+          {previous && <Link className="text-button" href={href + '?module=' + previous.id}><ArrowLeft size={15} aria-hidden /> Previous {unit}</Link>}
+          {next && <Link className="text-button" href={href + '?module=' + next.id}>Next {unit} <ArrowRight size={15} aria-hidden /></Link>}
         </div>
       </section>
     </div>
