@@ -165,3 +165,11 @@ A learner can mark a course exercise complete after entering a response. Editing
 **Account → Personal data** offers a workbook-only download and deletion. Deletion clears workbook answers, lesson and exercise completion, and assessment attempts while preserving journals, enrollment, resume history, and purchases. The full personal data export and reset still work across the Studio.
 
 The authenticated isolation test uses two synthetic accounts against a loopback Supabase-compatible backend. Run `npm run test:auth -- auth-tests/private-course-progress.spec.ts` with the app running against the local database and its normal Supabase URL, publishable key, and server-side secret in the test environment.
+
+### Course previews and promotional pricing
+
+Open a course in **Content editor → Pricing, access and conversion**. This storefront configuration takes precedence over the older builder price fields when it exists. It can publish a landing page when the course itself is released, configure access as free or one-time purchase, and select free lesson IDs. Selecting a module adds its current lesson drafts to the free list. Save the setting again when adding a new lesson that should be free. A draft and its offer stay hidden until course publication.
+
+Beyond the Box is preconfigured on import with Day 1 as the free lesson, a regular amount of $19.99, and a proposed introductory amount of $9.99. Create both one-time USD Prices in the existing Stripe test sandbox, enter their IDs, and set the UTC start and end of the introductory promotion. Configure the test restricted key, signing secret, and existing webhook using the setup above. A Price must be active, test-mode, one-time, and match the server's amount before checkout opens. A promotion with no dates is inactive. The webhook is authoritative for entitlement changes. A full refund retains private work and returns a learner to any available free lessons. A later successful purchase restores paid access. Membership billing is outside this checkout flow.
+
+The conversion panel displays aggregate page and interaction counts plus enrollment, paid access, completion and refund-adjusted revenue from the existing records. Page and interaction counts count actions, including repeat visits. Analytics contain course identifiers and event names, with no response content.

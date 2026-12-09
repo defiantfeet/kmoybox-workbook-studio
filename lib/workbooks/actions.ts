@@ -7,6 +7,7 @@ import { account, demoSnapshot } from '../data';
 import { demo } from '../session';
 import { changeDemoWorkbooks } from './demo-store';
 import { editorAccess, editorLibrary, publishedWorkbook } from './repository';
+import { beyondTheBoxCommerce } from './commerce';
 import { beyondTheBoxDraft } from './course-draft';
 import { courseSchema, moduleSchema, readAnswers, workbookSchema, type ModuleContent, type ModuleProgress } from './schema';
 
@@ -151,6 +152,8 @@ export async function importBeyondTheBox(): Promise<ActionState> {
   });
   if (result.error) return error('Could not import the course draft.');
   if (!result.data) return error('This workbook URL is already in use.');
+  const pricing = await client.from('course_commerce').insert({ slug: book.slug, ...beyondTheBoxCommerce });
+  if (pricing.error) return error('Draft imported. Open its pricing settings to save the proposed prices and free lesson.');
   revalidatePath('/content-editor');
   redirect('/content-editor?workbook=' + book.slug);
 }

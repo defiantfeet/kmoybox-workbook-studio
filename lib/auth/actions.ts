@@ -7,6 +7,8 @@ import type { ActionState } from '../actions';
 import { account } from '../data';
 import { demo, supabase } from '../session';
 import { accountAdmin, authClient } from './credentials';
+import { courseReturn } from './course-return';
+import { slugSchema } from '../workbooks/schema';
 import { authURL, clearRecovery, recoveryAllowed, recoveryConfigured } from './recovery';
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? '');
@@ -25,6 +27,8 @@ export async function authenticate(_: ActionState, form: FormData): Promise<Acti
   const email = value(form, 'email').trim();
   const password = value(form, 'password');
   if (!emailSchema.safeParse(email).success || !password || Buffer.byteLength(password) > 1024) return error('Enter a valid email address and password.');
+  const course = slugSchema.safeParse(value(form, 'course')).data;
+  const unlock = value(form, 'intent') === 'unlock';
   await clearRecovery();
   if (value(form, 'mode') === 'signup') {
     if (!validPassword(password)) return error(passwordRule);
@@ -34,7 +38,7 @@ export async function authenticate(_: ActionState, form: FormData): Promise<Acti
     if (!confirmation) return error('Registration is temporarily unavailable.');
     const result = await client.auth.signUp({
       email, password,
-      options: { data: { display_name: displayName }, emailRedirectTo: confirmation.href },
+      options: { data: { display_name: displayName, ...(course && { course_return: course, course_unlock: unlock }) }, emailRedirectTo: confirmation.href },
     });
     if (result.error) return error('If you can’t register, try signing in or requesting a password reset.');
     if (result.data.session) await client.auth.signOut({ scope: 'local' });
@@ -42,7 +46,7 @@ export async function authenticate(_: ActionState, form: FormData): Promise<Acti
   }
   const result = await client.auth.signInWithPassword({ email, password });
   if (result.error) return error('Sign-in failed. Check your credentials and email confirmation.');
-  redirect('/');
+  redirect(courseReturn(course, unlock));
 }
 
 export async function signOut() {

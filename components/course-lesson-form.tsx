@@ -12,9 +12,9 @@ function formSnapshot(form: HTMLFormElement) {
   return { values, key: JSON.stringify([...values]) };
 }
 
-export function CourseLessonForm({ slug, lesson, revision, version, initialComplete, nextHref, reflectionIds, children }: {
+export function CourseLessonForm({ slug, lesson, revision, version, initialComplete, nextHref, onCompleteHref, reflectionIds, children }: {
   slug: string; lesson: string; revision: number; version: number; initialComplete: boolean; nextHref: string;
-  reflectionIds: string[]; children: ReactNode;
+  onCompleteHref?: string; reflectionIds: string[]; children: ReactNode;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -98,9 +98,12 @@ export function CourseLessonForm({ slug, lesson, revision, version, initialCompl
     current.inFlight = request;
     const saved = await request;
     if (saved && intent === 'continue') router.push(nextHref);
-    else if (saved && intent === 'complete') router.refresh();
+    else if (saved && intent === 'complete') {
+      if (onCompleteHref && !completed) router.push(onCompleteHref);
+      else router.refresh();
+    }
     return saved;
-  }, [slug, lesson, revision, router, nextHref]);
+  }, [slug, lesson, revision, router, nextHref, onCompleteHref, completed]);
 
   useEffect(() => {
     function dirty() {

@@ -6,7 +6,7 @@ import { readDemoWorkbooks } from './demo-store';
 import type { ExerciseAnswers } from './exercise-schema';
 import { identityReflectionIds, reflectionRatings } from './identity-reflection';
 
-export async function loadIdentityReflection() {
+export async function loadIdentityReflection(includeFinal = true) {
   const initialKey = 'custom:' + identityReflectionIds.initial;
   const finalKey = 'custom:' + identityReflectionIds.final;
   if (demo) {
@@ -27,7 +27,7 @@ export async function loadIdentityReflection() {
     return reflectionRatings(data?.answers as ExerciseAnswers | undefined);
   }
   const [initial, latestInitial, final] = await Promise.all([
-    loadSnapshot(initialKey, true), loadSnapshot(initialKey, false), loadSnapshot(finalKey, false),
+    loadSnapshot(initialKey, true), loadSnapshot(initialKey, false), includeFinal ? loadSnapshot(finalKey, false) : undefined,
   ]);
   return { initial, latestInitial, final };
 }

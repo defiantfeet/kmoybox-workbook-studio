@@ -19,11 +19,15 @@ const error = (message: string): ActionState => ({ message, error: true });
 
 export async function startWorkbookCheckout(slug: string): Promise<ActionState> {
   if (demo || !slugSchema.safeParse(slug).success) return error('Test Checkout is unavailable.');
-  const successURL = authURL('/purchases?checkout=complete');
-  const cancelURL = authURL('/workbooks/' + slug);
-  if (!successURL || !cancelURL) return { message: 'Checkout is temporarily unavailable.', error: true };
   const { user, client } = await account();
   await syncCourseReleases(client);
+  const commerce = await client.rpc('course_public_offer', { book_slug: slug });
+  if (commerce.error) return error('Checkout could not start. Try again.');
+  const successPath = commerce.data ? '/workbooks/' + slug + '?checkout=complete&learn=1' : '/purchases?checkout=complete';
+  const successURL = authURL(successPath);
+  const cancelURL = authURL('/workbooks/' + slug + (commerce.data ? '?upgrade=1&checkout=cancelled' : ''));
+  if (!successURL || !cancelURL) return error('Checkout is temporarily unavailable.');
+  if (commerce.data) await client.rpc('count_course_conversion', { book_slug: slug, event_kind: 'upgrade_click' });
   const stripe = testStripe();
   const admin = accountAdmin();
   if (!stripe || !admin || !webhookSecret()) return error('Test Checkout is unavailable.');
@@ -50,6 +54,7 @@ export async function startWorkbookCheckout(slug: string): Promise<ActionState> 
       }
       const metadata = { studio_purchase_id: order.id };
       session = await stripe.checkout.sessions.create({
+        integration_identifier: 'kmoybox-studio-ehqvaxkc',
         mode: 'payment',
         line_items: [{ price: order.stripe_price_id, quantity: 1 }],
         client_reference_id: order.id,
@@ -67,13 +72,16 @@ export async function startWorkbookCheckout(slug: string): Promise<ActionState> 
       || session.metadata?.studio_purchase_id !== order.id) return error('Test Checkout is unavailable.');
     if (session.status === 'expired') return error('This Checkout expired. Try again after Stripe updates the purchase status.');
     if (session.status === 'complete') {
-      destination = '/purchases?checkout=complete';
+      destination = successPath;
     } else {
       if (!session.url || new URL(session.url).origin !== 'https://checkout.stripe.com') return error('Test Checkout is unavailable.');
       destination = session.url;
     }
   } catch {
     return error('Stripe Test Checkout could not start. Try again.');
+  }
+  if (commerce.data && destination.startsWith('https://')) {
+    await client.rpc('count_course_conversion', { book_slug: slug, event_kind: 'checkout_start' });
   }
   redirect(destination);
 }

@@ -1,5 +1,6 @@
 import { courseOutlineValid, courseSchema, moduleSchema, workbookSchema } from './schema';
 import { identityReflectionActivity, identityReflectionJournal } from './identity-reflection';
+import { manifestoId } from './commerce';
 import { growthPlanActivity } from './growth-plan';
 import { beyondTheBox } from '../../content/beyond-the-box';
 
@@ -17,9 +18,18 @@ export function beyondTheBoxDraft() {
       const first = chapterIndex === 0 && lessonIndex === 0;
       const last = chapterIndex === beyondTheBox.modules.length - 1 && lessonIndex === lessons.length - 1;
       const assessment = first || last ? identityReflectionActivity(first ? 'initial' : 'final') : undefined;
+      const manifesto = chapterIndex === beyondTheBox.modules.length - 1 && lessonIndex === lessons.length - 2 ? {
+        id: manifestoId, title: 'Personal Manifesto Builder', instructions: 'Put your values, boundaries, and intentions into your own words.',
+        fields: [
+          { id: 'values', label: 'What values guide me?', kind: 'journal' },
+          { id: 'boundaries', label: 'What boundaries will I honor?', kind: 'journal' },
+          { id: 'intentions', label: 'What will I practice going forward?', kind: 'journal' },
+          { id: 'manifesto', label: 'My personal manifesto', kind: 'journal' },
+        ],
+      } : undefined;
       const content = moduleSchema.parse({
         format: 1, title, chapter, chapterOrder: chapterIndex + 1, order: lessonIndex + 1,
-        courseLesson: { objective, durationMinutes, growthTool, affirmation, ...(assessment && { activities: last ? [assessment, identityReflectionJournal, growthPlanActivity()] : [assessment] }) },
+        courseLesson: { objective, durationMinutes, growthTool, affirmation, ...(assessment && { activities: last ? [assessment, identityReflectionJournal, growthPlanActivity()] : [assessment] }), ...(manifesto && { activities: [manifesto] }) },
         blocks: [
           { id: id(1), kind: 'lesson', body },
           { id: id(2), kind: 'reflection', prompt: guided, guided: true },

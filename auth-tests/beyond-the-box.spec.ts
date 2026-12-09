@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { expect, test } from '@playwright/test';
 import { beyondTheBoxDraft } from '../lib/workbooks/course-draft';
+import { beyondTheBoxCommerce } from '../lib/workbooks/commerce';
 import { certificatePdfPath } from '../lib/workbooks/course-certificate';
 import { growthPlanHref, growthPlanKey, growthPlanPdfPath } from '../lib/workbooks/growth-plan';
 import { identityReflectionHref, identityReflectionIds } from '../lib/workbooks/identity-reflection';
@@ -224,5 +225,166 @@ test('private growth plans and certificates enforce ownership and the 21-lesson 
     await Promise.all(contexts.map(context => context.close()));
     await Promise.all(accounts.map(id => service.auth.admin.deleteUser(id)));
     if (fixtureCreated) await service.from('engine_workbooks').delete().eq('slug', book.slug);
+  }
+});
+
+test('public and free course access survives payment, refund and a new purchase', async ({ browser }) => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  test.skip(!url || !key || !secret, 'Local Supabase test credentials are required.');
+  if (!url || !key || !secret || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)) {
+    throw new Error('Use an isolated loopback database for this test.');
+  }
+  const options = { auth: { persistSession: false, autoRefreshToken: false } };
+  const service = createClient(url, secret, options);
+  const { book, drafts } = beyondTheBoxDraft();
+  const slug = book.slug;
+  const [dayOne, dayTwo] = drafts;
+  const prefix = new URL(process.env.STUDIO_AUTH_TEST_URL ?? 'http://localhost:3000').pathname.replace(/\/$/, '');
+  const path = prefix + '/workbooks/' + slug;
+  const existing = await service.from('engine_workbooks').select('slug').eq('slug', slug).maybeSingle();
+  expect(existing.error).toBeNull();
+  expect(existing.data).toBeNull();
+  const ids: string[] = [];
+  let seeded = false;
+  const visitor = await browser.newContext();
+  const adminView = await browser.newContext();
+  try {
+    expect((await service.from('engine_workbooks').insert(book)).error).toBeNull();
+    seeded = true;
+    const lessons = drafts.map(item => ({ id: item.id, workbook_slug: slug, content: item.draft }));
+    expect((await service.from('engine_module_drafts').insert(lessons)).error).toBeNull();
+    expect((await service.from('course_commerce').insert({
+      slug, ...beyondTheBoxCommerce, regular_price: 'price_synthetic_regular', promo_price: 'price_synthetic_intro',
+      promo_start: '2020-01-01T00:00:00Z', promo_end: '2099-01-01T00:00:00Z',
+    })).error).toBeNull();
+
+    async function customer() {
+      const email = crypto.randomUUID() + '@example.test';
+      const password = 'Synthetic-' + crypto.randomUUID();
+      const { data, error } = await service.auth.admin.createUser({ email, password, email_confirm: true });
+      expect(error).toBeNull();
+      ids.push(data.user!.id);
+      const api = createClient(url!, key!, options);
+      expect((await api.auth.signInWithPassword({ email, password })).error).toBeNull();
+      return { id: data.user!.id, api, email, password };
+    }
+    const buyer = await customer();
+    const admin = await customer();
+    expect((await service.from('workbook_editor_accounts').insert({ user_id: admin.id })).error).toBeNull();
+
+    const publicApi = createClient(url, key, options);
+    expect((await publicApi.rpc('course_public_offer', { book_slug: slug })).data).toBeNull();
+    expect((await service.from('engine_modules').insert(lessons.map(item => ({ ...item, revision: 1 })))).error).toBeNull();
+    const publicOffer = await publicApi.rpc('course_public_offer', { book_slug: slug });
+    expect(publicOffer.error).toBeNull();
+    expect(publicOffer.data).toMatchObject({ amount: 999, regularAmount: 1999, fullAccess: false });
+    expect(publicOffer.data.lessons).toHaveLength(21);
+    expect(JSON.stringify(publicOffer.data)).not.toContain(dayTwo.draft.blocks.find(b => b.kind === 'lesson')?.body);
+    const page = await visitor.newPage();
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Beyond the Box', exact: true })).toBeVisible();
+    await expect(page.getByText('$9.99', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Start Your Free Lesson' }).click();
+    await page.getByLabel('Email address').fill(buyer.email);
+    await page.getByLabel('Password', { exact: true }).fill(buyer.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Identity Reflection Assessment (Initial)' })).toBeVisible();
+    for (const rating of await page.getByRole('combobox').all()) await rating.selectOption('3');
+    await page.getByRole('button', { name: 'Submit assessment' }).click();
+    await expect(page.getByText('30/50', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Continue to Day 1' }).click();
+    await expect(page.getByRole('heading', { name: 'What Is Your Box?' })).toBeVisible();
+    await page.getByRole('link', { name: 'Open Identity Mapping', exact: true }).click();
+    await expect(page.getByText('Responses save as you work.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Add row', exact: true }).click();
+    await page.getByLabel('Role or label').fill('Learner');
+    await expect(page.getByText('Responses saved.', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Return to lesson' }).click();
+    await expect(page.getByText('Responses autosave as you work.', { exact: true })).toBeVisible();
+    const marker = 'Private preview reflection';
+    for (const block of dayOne.draft.blocks) {
+      if (block.kind === 'reflection') await page.getByRole('textbox', { name: block.prompt }).fill(marker);
+    }
+    await page.getByRole('textbox', { name: 'My goal', exact: true }).fill('Practice consistently.');
+    await page.getByRole('textbox', { name: 'My first step' }).fill('Set aside five minutes.');
+    await page.getByRole('button', { name: 'Complete and continue' }).click();
+    await expect(page.getByRole('heading', { name: "You've Taken the First Step Beyond the Box." })).toBeVisible();
+    await expect(page.getByText('1 of 21 lessons complete')).toBeVisible();
+    await page.goto(path + '?module=' + dayTwo.id);
+    await expect(page.getByRole('link', { name: 'Return to My Dashboard' })).toBeVisible();
+
+    const unreadable = await buyer.api.from('engine_modules').select('id,content').eq('workbook_slug', slug);
+    expect(unreadable.error).toBeNull();
+    expect(unreadable.data?.map(item => item.id)).toEqual([dayOne.id]);
+    const denied = await buyer.api.rpc('save_course_lesson', {
+      book_slug: slug, lesson: dayTwo.id, content_revision: 1, expected: 0, response: {}, complete: false, valid_complete: false,
+    });
+    expect(denied.data?.status).toBe('unavailable');
+    const paidExercise = await buyer.api.rpc('save_course_exercise', {
+      book_slug: slug, lesson: dayTwo.id, instance: 'growth:life-timeline', content_revision: 1, expected: 0, response: {},
+    });
+    expect(paidExercise.data?.status).toBe('unavailable');
+    expect((await buyer.api.rpc('course_conversion_report', { book_slug: slug })).error?.code).toBe('42501');
+
+    const pending = await service.rpc('reserve_workbook_checkout', { book_slug: slug, owner_id: buyer.id });
+    expect(pending.error).toBeNull();
+    expect(pending.data).toMatchObject({ amount: 999, stripe_price_id: 'price_synthetic_intro' });
+    const notification = { event_id: 'evt_paid_' + pending.data.id, purchase_id: pending.data.id, session_id: 'cs_test_' + pending.data.id,
+      payment_id: 'pi_' + pending.data.id, payment_state: 'paid', received_amount: 999, payment_currency: 'usd', refund_total: 0 };
+    expect((await service.rpc('record_workbook_payment', notification)).data).toBe('recorded');
+    expect((await service.rpc('record_workbook_payment', notification)).data).toBe('duplicate');
+    expect((await service.rpc('reserve_workbook_checkout', { book_slug: slug, owner_id: buyer.id })).data).toBeNull();
+    await page.goto(path + '?checkout=complete&learn=1');
+    await expect(page.getByRole('heading', { name: dayTwo.draft.title })).toBeVisible();
+    await expect(page.getByText('Purchase confirmed. Your full workbook is unlocked.')).toBeVisible();
+    await page.goto(path + '?module=' + dayOne.id);
+    await expect(page.getByRole('textbox', { name: /List three labels/ })).toHaveValue(marker);
+
+    expect((await service.rpc('record_workbook_payment', {
+      ...notification, event_id: 'evt_refund_' + pending.data.id, payment_state: 'refund', refund_total: 999,
+    })).data).toBe('recorded');
+    await page.goto(path + '?module=' + dayTwo.id);
+    await expect(page.getByRole('link', { name: 'Return to My Dashboard' })).toBeVisible();
+    await page.goto(path + '?module=' + dayOne.id);
+    await expect(page.getByRole('textbox', { name: /List three labels/ })).toHaveValue(marker);
+
+    const analytics = await admin.api.rpc('course_conversion_report', { book_slug: slug });
+    expect(analytics.error).toBeNull();
+    expect(analytics.data).toMatchObject({ registrations: 1, freeCompletions: 1, assessments: 1, purchases: 1, paidCustomers: 0, revenue: 0 });
+    expect(JSON.stringify(analytics.data)).not.toContain(marker);
+
+    const adminPage = await adminView.newPage();
+    await adminPage.goto(prefix + '/login');
+    await adminPage.getByLabel('Email address').fill(admin.email);
+    await adminPage.getByLabel('Password', { exact: true }).fill(admin.password);
+    await adminPage.getByRole('button', { name: 'Sign in' }).click();
+    await expect(adminPage).toHaveURL(url => url.pathname === prefix + '/' && !url.search);
+    await adminPage.goto(prefix + '/content-editor?workbook=' + slug);
+    await expect(adminPage.getByRole('heading', { name: 'Pricing, access and conversion' })).toBeVisible();
+    await adminPage.getByLabel('Promotion end (UTC)').fill('2021-01-01T00:00');
+    await adminPage.getByRole('button', { name: 'Save pricing and access' }).click();
+    await expect(adminPage.getByText('Course pricing and access settings saved.')).toBeVisible();
+    const regular = await service.rpc('reserve_workbook_checkout', { book_slug: slug, owner_id: buyer.id });
+    expect(regular.data).toMatchObject({ amount: 1999, stripe_price_id: 'price_synthetic_regular' });
+    const retry = { event_id: 'evt_failed_' + regular.data.id, purchase_id: regular.data.id, session_id: 'cs_test_' + regular.data.id,
+      payment_id: null, payment_state: 'failed', received_amount: null, payment_currency: null, refund_total: null };
+    expect((await service.rpc('record_workbook_payment', retry)).data).toBe('recorded');
+    expect((await buyer.api.rpc('course_public_offer', { book_slug: slug })).data.fullAccess).toBe(false);
+    const restored = await service.rpc('reserve_workbook_checkout', { book_slug: slug, owner_id: buyer.id });
+    expect(restored.data.id).not.toBe(regular.data.id);
+    expect((await service.rpc('record_workbook_payment', {
+      ...notification, event_id: 'evt_restored_' + restored.data.id, purchase_id: restored.data.id,
+      session_id: 'cs_test_' + restored.data.id, payment_id: 'pi_' + restored.data.id, received_amount: 1999,
+    })).data).toBe('recorded');
+    expect((await buyer.api.rpc('course_public_offer', { book_slug: slug })).data.fullAccess).toBe(true);
+    await page.goto(prefix + identityReflectionHref(dayOne.id, 'initial'));
+    await expect(page.getByText('30/50', { exact: true })).toBeVisible();
+  } finally {
+    await visitor.close();
+    await adminView.close();
+    await Promise.all(ids.map(id => service.auth.admin.deleteUser(id)));
+    if (seeded) await service.from('engine_workbooks').delete().eq('slug', slug);
   }
 });

@@ -7,7 +7,7 @@ import { workbookLibrary } from './repository';
 import { ordered, type WorkbookOffer } from './schema';
 
 export type CourseOutlineLesson = {
-  id: string; chapter: string; chapter_order: number; lesson_order: number; title: string;
+  locked?: boolean; id: string; chapter: string; chapter_order: number; lesson_order: number; title: string;
   objective: string; minutes: number; required?: boolean; completed?: boolean; started?: boolean;
 };
 export type CourseProgress = { slug: string; lesson_count: number; completed_count: number; last_lesson_id: string | null; completed_at?: string | null };
@@ -28,7 +28,7 @@ export async function courseOutline(book: WorkbookOffer): Promise<CourseOutlineL
 }
 
 export async function learningProgress(offers?: WorkbookOffer[]) {
-  const books = (offers ?? await workbookLibrary()).filter(book => book.course && book.unlocked);
+  const books = (offers ?? await workbookLibrary()).filter(book => book.course);
   if (!books.length) return [];
   let progress: CourseProgress[];
   if (demo) {

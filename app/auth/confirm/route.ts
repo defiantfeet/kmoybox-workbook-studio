@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { emailLinkPage, emailToken, submittedEmailToken } from '../../../lib/auth/email-link';
 import { authRedirect, clearRecovery } from '../../../lib/auth/recovery';
+import { courseReturn } from '../../../lib/auth/course-return';
 import { demo, supabase } from '../../../lib/session';
 
 export async function GET(request: NextRequest) {
@@ -12,10 +13,11 @@ export async function POST(request: Request) {
   const token_hash = await submittedEmailToken(request);
   const client = demo ? null : await supabase(true);
   if (token_hash && client) {
-    const { error } = await client.auth.verifyOtp({ token_hash, type: 'email' });
+    const { data, error } = await client.auth.verifyOtp({ token_hash, type: 'email' });
     if (!error) {
       await clearRecovery();
-      return authRedirect('/', 303);
+      const preference = data.user?.user_metadata;
+      return authRedirect(courseReturn(preference?.course_return, preference?.course_unlock === true), 303);
     }
   }
   return authRedirect('/login?confirmation=failed', 303);

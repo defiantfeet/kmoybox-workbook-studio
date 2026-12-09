@@ -17,7 +17,7 @@ export function StudioForm({ action, children, className }: {
   </form>;
 }
 
-export function Login({ configured, failed, reset, deleted }: { configured: boolean; failed: boolean; reset: boolean; deleted: boolean }) {
+export function Login({ configured, failed, reset, deleted, course, unlock }: { configured: boolean; failed: boolean; reset: boolean; deleted: boolean; course?: string; unlock?: boolean }) {
   const [signup, setSignup] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -31,6 +31,8 @@ export function Login({ configured, failed, reset, deleted }: { configured: bool
       {deleted && <p role="status">Your account was deleted.</p>}
       {failed && <p role="alert" className="error">This confirmation link is invalid or expired.</p>}
       <StudioForm action={authenticate} className="stack">
+        {course && <input type="hidden" name="course" value={course} />}
+        {unlock && <input type="hidden" name="intent" value="unlock" />}
         <input type="hidden" name="mode" value={signup ? 'signup' : 'login'} />
         {signup && <label>Your name<input name="name" autoComplete="given-name" maxLength={80} /></label>}
         <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>

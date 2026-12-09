@@ -9,6 +9,7 @@ import { contentEditorPath } from '../lib/becoming/content-catalog';
 import { demo } from '../lib/session';
 import { Heading } from './studio';
 import { courseBuilder } from '../lib/workbooks/course-builder-data';
+import { CourseCommerceEditor } from './course-commerce-editor';
 import { CourseBuilderControls, CourseOutline } from './course-builder';
 import { beyondTheBoxDraft } from '../lib/workbooks/course-draft';
 import { WorkbookEngine } from './workbook-engine';
@@ -38,7 +39,7 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
   if (query.preview === '1') {
     if (!builder || !builder.lessons.length) notFound();
     return <WorkbookEngine previewHref={base} selected={query.module} workbook={{
-      book: { ...builder.book, ...builder.settings, sample: false },
+      book: { ...builder.book, ...builder.settings, sample: false }, fullAccess: true,
       modules: builder.lessons.map(item => ({ id: item.id, content: item.content, revision: item.edit_version, answers: {}, writeVersion: 0, completed: false, updatedAt: undefined, completedAt: undefined })),
     }} />;
   }
@@ -101,6 +102,7 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
         </section>
         </div>
         <div className="stack">
+        {course && !query.module && <CourseCommerceEditor slug={book.slug} lessons={drafts} />}
         {query.module && !archived && <section className="panel form-panel" aria-labelledby="module-editor-title">
           <h2 id="module-editor-title">{course ? (selected ? 'Edit lesson' : 'Create a lesson') : (selected ? 'Edit module' : 'Create a module')}</h2>
           {query.saved === '1' && selected && <p role="status" className="feedback">Draft saved.</p>}

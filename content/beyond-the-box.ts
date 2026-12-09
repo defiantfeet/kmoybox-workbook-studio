@@ -16,7 +16,7 @@ export const beyondTheBox = {
   },
   modules: [
     ['Recognizing the Box', [
-      ['The Labels We Carry', 'Identify one label you have inherited and where it came from.', 12,
+      ['What Is Your Box?', 'Identify one label you have inherited and where it came from.', 12,
         'A label can describe one experience and still miss most of who you are. Some labels help us find community or language for ourselves. Others become rules about how we are expected to behave. You can decide which descriptions fit and where they stop being useful.',
         'List three labels you have heard about yourself. Beside each, write who used it and one time it did or did not fit.', 'identity-mapping',
         'Which label affects your choices today, and what does it leave out?', 'Choose one label to notice this week. Name the next situation where you can pause before acting on it.',

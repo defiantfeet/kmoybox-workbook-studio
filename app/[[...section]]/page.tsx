@@ -9,6 +9,11 @@ import { pages, Shell } from '../../components/studio';
 import { Dashboard } from '../../components/dashboard';
 import { Account } from '../../components/account';
 import { ContentEditor } from '../../components/content-editor';
+import { CourseOfferLanding, CourseUpgrade } from '../../components/course-offer';
+import { recordCourseVisit } from '../../lib/workbooks/course-visit';
+import { PurchaseConfirmation } from '../../components/purchase-confirmation';
+import { loadCommerce } from '../../lib/workbooks/commerce-data';
+import { slugSchema } from '../../lib/workbooks/schema';
 import { CourseExercisePage } from '../../components/course-exercise-page';
 import { CourseCompletion, CourseLanding, MyWorkbooks, coursePath } from '../../components/course-learning';
 import { CourseReader, outlineFor, resumeCourse } from '../../components/course-reader';
@@ -24,25 +29,32 @@ import { demo, supabase } from '../../lib/session';
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; activity?: string; retake?: string; overview?: string; completion?: string; learn?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string }>;
+  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; activity?: string; retake?: string; overview?: string; completion?: string; learn?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string; upgrade?: string; course?: string; intent?: string }>;
 }) {
   const { section = [] } = await params;
+  const query = await searchParams;
   const [current = 'dashboard', slug] = section;
   if (current === 'login' && section.length === 1) {
     if (demo) redirect('/');
     const client = await supabase();
+    const returnCourse = slugSchema.safeParse(query.course).data;
+    const unlock = query.intent === 'unlock';
     if (client) {
       const { data } = await client.auth.getUser();
-      if (data.user) redirect('/');
+      if (data.user) redirect(returnCourse ? coursePath(returnCourse) + (unlock ? '?upgrade=1' : '?learn=1') : '/');
     }
-    const query = await searchParams;
-    return <Login configured={!!client} failed={query.confirmation === 'failed'} reset={query.reset === 'success'} deleted={query.deleted === '1'} />;
+    return <Login configured={!!client} failed={query.confirmation === 'failed'} reset={query.reset === 'success'} course={returnCourse} unlock={unlock} deleted={query.deleted === '1'} />;
   }
   if (![...pages.map(page => page.key), 'progress', 'library', 'content-editor', 'purchases', 'my-workbooks'].includes(current) || (current === 'dashboard' && section.length)
     || section.length > (current === 'workbooks' ? 2 : 1)) notFound();
+  const commerce = current === 'workbooks' && slugSchema.safeParse(slug).success ? await loadCommerce(slug) : null;
+  if (commerce?.publicLanding && section.length === 2 && !demo) {
+    const visitor = await supabase();
+    const { data } = visitor ? await visitor.auth.getUser() : { data: null };
+    if (!data?.user) return <main className="content"><CourseOfferLanding offer={commerce} signedIn={false} /></main>;
+  }
   const now = studioDay(new Date());
   const { data, name, displayName, email, client } = await studio(now);
-  const query = await searchParams;
   const engineBook = current === 'workbooks' && slug && !data.products.some(product => product.slug === slug)
     ? await publishedWorkbook(slug) : null;
   const [engineLibrary, reflection] = await Promise.all([
@@ -52,13 +64,22 @@ export default async function Page({ params, searchParams }: {
       : undefined,
   ]);
   const offer = engineLibrary.find(book => book.slug === slug);
-  const needsLearning = current === 'my-workbooks' || (current === 'workbooks' && Boolean(offer?.course) && !query.activity
+  const needsLearning = current === 'my-workbooks' || Boolean(commerce && query.upgrade === '1') || (current === 'workbooks' && Boolean(offer?.course) && !query.activity
     && (!query.module || query.overview === '1' || query.completion === '1'));
   const learning = needsLearning ? await learningProgress(engineLibrary) : [];
   const enrolled = learning.find(item => item.slug === slug);
   let course;
   if (current === 'workbooks' && offer?.course) {
-    if (!engineBook || query.overview === '1' || (!query.module && query.completion !== '1' && query.learn !== '1' && !enrolled)) {
+    const progress = commerce?.lessons.filter(item => item.required !== false) ?? [];
+    const freeUnits = commerce?.lessons.filter(item => item.free) ?? [];
+    const trialComplete = freeUnits.length > 0 && freeUnits.every(unit => engineBook?.modules.some(item => item.id === unit.id && item.completed));
+    if (commerce?.paid && !commerce.fullAccess && (query.upgrade === '1'
+      || (query.module && !engineBook?.modules.some(item => item.id === query.module)))) {
+      course = <CourseUpgrade offer={commerce} done={enrolled?.completed_count ?? engineBook?.modules.filter(item => item.completed).length ?? 0}
+        total={progress.length} trialComplete={trialComplete} />;
+    } else if (commerce && (query.overview === '1' || !engineBook || (!enrolled && !query.module && query.learn !== '1' && query.completion !== '1'))) {
+      course = <CourseOfferLanding offer={commerce} signedIn />;
+    } else if (!engineBook || query.overview === '1' || (!query.module && query.completion !== '1' && query.learn !== '1' && !enrolled)) {
       const outline = engineBook ? outlineFor(engineBook) : await courseOutline(offer);
       if (!outline.length) notFound();
       course = <CourseLanding book={offer} outline={outline} enrolled={enrolled} />;
@@ -69,19 +90,31 @@ export default async function Page({ params, searchParams }: {
       const finalLesson = engineBook.modules.at(-1);
       const initialLesson = engineBook.modules[0];
       const hasInitialReflection = slug === 'beyond-the-box' && initialLesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionIds.initial);
-      const finalAssessment = slug === 'beyond-the-box' && finalLesson?.completed
+      const finalAssessment = engineBook.fullAccess && slug === 'beyond-the-box' && finalLesson?.completed
         && finalLesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionIds.final)
         ? identityReflectionHref(finalLesson.id, 'final') : undefined;
-      const plan = finalLesson?.content.courseLesson?.activities?.some(item => item.id === growthPlanId)
+      const plan = engineBook.fullAccess && finalLesson?.content.courseLesson?.activities?.some(item => item.id === growthPlanId)
         ? growthPlanHref(offer.slug, finalLesson.id) : undefined;
-      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} completedAt={enrolled?.completed_at} finalAssessment={finalAssessment} plan={plan} displayName={displayName} />;
-      else if (query.module) course = <CourseReader workbook={engineBook} selected={query.module} />;
-      else if (hasInitialReflection && !enrolled?.last_lesson_id) redirect(identityReflectionHref(initialLesson.id, 'initial'));
+      const outline = outlineFor(engineBook);
+      const displayed = commerce?.lessons.map(item => ({
+        ...item, ...outline.find(unit => unit.id === item.id), locked: !engineBook.fullAccess && !item.free,
+      })) ?? outline;
+      const readyForNext = query.checkout === 'complete' && commerce?.fullAccess && engineBook.modules[0].completed;
+      if (readyForNext && !query.module && engineBook.modules[1]) redirect(coursePath(offer.slug) + '?module=' + engineBook.modules[1].id + '&checkout=complete');
+      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={displayed} resume={resume.id} completedAt={enrolled?.completed_at} finalAssessment={finalAssessment} plan={plan} displayName={displayName} />;
+      else if (query.module) course = <CourseReader workbook={engineBook} selected={query.module} offer={commerce} />;
+      else if (hasInitialReflection && !enrolled?.last_lesson_id) {
+        if (commerce && !enrolled && query.learn === '1') await recordCourseVisit(offer.slug, null, null);
+        redirect(identityReflectionHref(initialLesson.id, 'initial'));
+      }
       else redirect(coursePath(offer.slug) + '?module=' + resume.id);
     }
   }
   return <Shell current={current} name={name} sample={demo}>
     {current === 'dashboard' && reflection && <Dashboard name={name} data={data} now={now} engineLibrary={engineLibrary} reflection={reflection} {...await completedEngineCounts()} />}
+    {current === 'workbooks' && query.checkout === 'complete' && commerce &&
+      <PurchaseConfirmation confirmed={Boolean(offer?.owned)} />}
+    {current === 'workbooks' && query.checkout === 'cancelled' && commerce && <p role="status">Checkout was interrupted. Your saved progress is available.</p>}
     {current === 'workbooks' && (course ?? (engineBook ? <WorkbookEngine workbook={engineBook} selected={query.module} />
       : offer && !offer.unlocked ? <LockedWorkbook book={offer} />
       : slug ? <Workbook slug={slug} data={data} /> : <Workbooks data={data} engineLibrary={engineLibrary} />))}

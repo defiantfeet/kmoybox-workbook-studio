@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Lock } from 'lucide-react';
 import { certificateEligible, certificatePdfPath } from '../lib/workbooks/course-certificate';
 import { studioPath } from '../lib/studio-path';
 import type { CourseOutlineLesson, CourseProgress } from '../lib/workbooks/course-learning';
@@ -36,7 +36,10 @@ export function CourseCurriculum({ lessons, path, selected, title = 'Course curr
           <ChevronDown size={19} aria-hidden />
         </summary>
         <ul>{items.map(item => <li key={item.id}>
-          {path ? <Link className="course-outline-row" href={path + '?module=' + item.id} aria-current={item.id === selected ? 'page' : undefined}>
+          {item.locked ? <div className="course-outline-row">
+            <span className="course-lesson-icon"><Lock size={13} aria-hidden /></span>
+            <span><strong>{item.title}</strong><small>Locked · {item.objective}</small></span>
+          </div> : path ? <Link className="course-outline-row" href={path + '?module=' + item.id} aria-current={item.id === selected ? 'page' : undefined}>
             <span className="course-lesson-icon" data-complete={item.completed || undefined} aria-hidden>{item.completed ? <Check size={13} /> : <BookOpen size={13} />}</span>
             <span><strong>{item.title}</strong><small>{item.completed ? 'Complete' : item.started ? 'In progress' : 'Ready to start'}{item.required === false && ' · Optional'}</small></span>
           </Link> : <div className="course-outline-row"><span><strong>{item.title}</strong><small>{item.minutes} min{item.required === false && ' · Optional'}</small></span></div>}
@@ -133,16 +136,21 @@ export function MyWorkbooks({ courses }: { courses: (CourseProgress & { book: Wo
       {!courses.length ? <p className="panel empty">Your courses will appear here after you enroll.</p> : <div className="product-grid course-dashboard-grid">
         {courses.map(({ book, lesson_count: total, completed_count: done, last_lesson_id: last, completed_at: completedAt }) => {
           const path = coursePath(book.slug);
-          const complete = total > 0 && done === total;
-          const label = complete ? 'Revisit course' : last || done ? 'Resume course' : 'Start course';
+          const complete = book.unlocked && total > 0 && done === total;
+          const label = !book.unlocked ? 'Resume lesson' : complete ? 'Revisit course' : last || done ? 'Resume course' : 'Start course';
           return <article className="panel form-panel stack" key={book.slug}>
             <CourseCover coverId={book.course?.coverId} fallback />
             <h3>{book.title}</h3>
+            {!book.unlocked && <p><Lock size={15} className="inline" aria-hidden /> Free lesson access · Paid lessons locked</p>}
+            {book.unlocked && <p>{Math.max(0, total - done)} lessons remaining</p>}
             <p>{complete ? 'Course complete · ' : ''}{done} of {total} {total === 1 ? 'lesson' : 'lessons'} complete</p>
             {complete && completedAt && <p>Completed <time dateTime={completedAt}>{completionDate.format(new Date(completedAt))}</time></p>}
             <Meter label={book.title + ' completion'} percent={coursePercentage(done, total)} />
             <div className="actions">
-              <Link className="primary" href={path + (last ? '?module=' + last : '?learn=1')} aria-label={label + ': ' + book.title}>{label}</Link>
+              <Link className="primary" href={path + (book.unlocked && last ? '?module=' + last : '?learn=1')} aria-label={label + ': ' + book.title}>{label}</Link>
+              {complete && certificateEligible(book.slug, total, done) && <Link className="text-button"
+                href={path + '?completion=1'}>Growth plan and certificate</Link>}
+              {!book.unlocked && <Link className="secondary" href={path + '?upgrade=1'}>Unlock Full Workbook</Link>}
               <Link className="text-button" href={path + '?completion=1'} aria-label={'View progress: ' + book.title}>View progress</Link>
             </div>
           </article>;

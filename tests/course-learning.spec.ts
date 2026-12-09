@@ -30,7 +30,7 @@ test('enrolls, autosaves reflection, embeds a Growth tool and resumes a visit wi
   await page.getByRole('button', { name: 'Enroll in course' }).click();
   await page.getByRole('link', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(course + '?module=' + first);
-  const reader = page.getByRole('region', { name: 'The Labels We Carry' });
+  const reader = page.getByRole('region', { name: 'What Is Your Box?' });
   for (const title of ['Learn', 'Explore', 'Apply', 'Reflect', 'Act', 'Affirm']) {
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
@@ -63,7 +63,7 @@ test('enrolls, autosaves reflection, embeds a Growth tool and resumes a visit wi
   await expect(page.getByRole('progressbar', { name: 'Beyond the Box completion' })).toHaveAttribute('aria-valuenow', '5');
   await page.getByRole('link', { name: 'Resume course: Beyond the Box' }).click();
   await expect(page).toHaveURL(course + '?module=' + third);
-  await page.getByRole('link', { name: /The Labels We Carry Complete/ }).click();
+  await page.getByRole('link', { name: /What Is Your Box\? Complete/ }).click();
   await expect(guided).toHaveValue('Private writing in the lesson.');
   await expect(page.getByText('Lesson complete', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'View course progress' }).click();
@@ -79,7 +79,7 @@ test('customer pages fit small phones, tablets, and desktops with accessible con
     await expect(page.getByRole('heading', { name: 'Beyond the Box', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.goto(course + '?module=' + first);
-    await expect(page.getByRole('heading', { name: 'The Labels We Carry', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What Is Your Box?', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   const accessibility = await new AxeBuilder({ page }).include('main')

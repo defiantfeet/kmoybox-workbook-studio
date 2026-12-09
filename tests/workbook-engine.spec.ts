@@ -111,7 +111,7 @@ test('author creates, previews, edits and publishes a module without code', asyn
 test('keeps course drafts private and tracks published lessons independently', async ({ page, browser }) => {
   const course = '/workbooks/beyond-the-box';
   const editor = '/content-editor?workbook=beyond-the-box';
-  const firstLesson = 'The Labels We Carry';
+  const firstLesson = 'What Is Your Box?';
   await page.goto('/workbooks');
   await expect(page.getByRole('link', { name: 'Open Beyond the Box' })).toHaveCount(0);
   expect((await page.request.get(course)).status()).toBe(404);

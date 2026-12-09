@@ -77,7 +77,7 @@ export async function saveCourseExercise(target: z.infer<typeof context>, versio
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError && (!authError.status || authError.status >= 500 || authError.status === 429)) return { status: 'error' };
   if (!user) return { status: 'login' };
-  const access = await client.rpc('engine_can_read_workbook', { book_slug: slug });
+  const access = await client.rpc('engine_can_read_lesson', { book_slug: slug, lesson: lessonId });
   if (access.error) return { status: 'error' };
   if (access.data !== true) return { status: 'unavailable' };
   const { data, error } = await client.from('engine_modules').select('content,revision')

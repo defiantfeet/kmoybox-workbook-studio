@@ -6,6 +6,8 @@ import type { publishedWorkbook } from '../lib/workbooks/repository';
 import type { CourseOutlineLesson } from '../lib/workbooks/course-learning';
 import { growthPlanKey } from '../lib/workbooks/growth-plan';
 import { identityReflectionHref, identityReflectionIds, identityReflectionJournal, identityReflectionPhase } from '../lib/workbooks/identity-reflection';
+import { CourseConversionEvent } from './course-conversion-events';
+import type { CourseOffer } from '../lib/workbooks/commerce';
 import { loadCourseExercises } from '../lib/workbooks/course-exercise-data';
 import { CourseExercise } from './course-exercise';
 import { GrowthContentContext } from './growth-content-context';
@@ -45,9 +47,12 @@ async function EmbeddedActivities({ workbook, lesson }: { workbook: Workbook; le
   </details>)}</div>;
 }
 
-export function CourseReader({ workbook, selected }: { workbook: Workbook; selected: string }) {
+export function CourseReader({ workbook, selected, offer }: { workbook: Workbook; selected: string; offer?: CourseOffer | null }) {
   const { book, modules } = workbook;
-  const outline = outlineFor(workbook);
+  const available = outlineFor(workbook);
+  const outline = offer?.lessons.map(unit => ({
+    ...unit, ...available.find(item => item.id === unit.id), locked: !workbook.fullAccess && !unit.free,
+  })) ?? available;
   const index = modules.findIndex(item => item.id === selected);
   const lesson = modules[index];
   const unit = outline.find(item => item.id === selected);
@@ -55,14 +60,17 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
   const required = outline.filter(item => item.required !== false);
   const done = required.filter(item => item.completed).length;
   const path = coursePath(book.slug);
-  const previous = modules[index - 1];
-  const next = modules[index + 1];
+  const position = outline.findIndex(item => item.id === selected);
+  const previous = outline[position - 1];
+  const next = outline[position + 1];
   const lessonPath = path + '?module=';
   const completion = path + '?completion=1';
   const identityActivities = book.slug === 'beyond-the-box' ? lesson.content.courseLesson?.activities : undefined;
   const initialAssessment = identityActivities?.some(item => item.id === identityReflectionIds.initial) ? identityReflectionHref(lesson.id, 'initial') : undefined;
   const finalAssessment = identityActivities?.some(item => item.id === identityReflectionIds.final) ? identityReflectionHref(lesson.id, 'final') : undefined;
+  const completionTarget = !workbook.fullAccess && (!next || next.locked) ? path + '?upgrade=1' : completion;
   return <div className="course-experience stack">
+    {!workbook.fullAccess && <CourseConversionEvent slug={book.slug} kind="free_lesson_start" />}
     <div className="actions">
       <Link href="/my-workbooks" prefetch={false} className="text-button"><ArrowLeft size={16} aria-hidden /> My Workbooks</Link>
       <Link href={path + '?overview=1'} className="text-button">Course overview</Link>
@@ -79,23 +87,24 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
     <div className="course-reader-grid">
       <nav aria-label="Course modules"><CourseCurriculum lessons={outline} path={path} selected={selected} progress /></nav>
       <section className="panel form-panel module-reader" aria-labelledby="module-title">
-        <p className="eyebrow">{unit.chapter} · Lesson {index + 1} of {outline.length}{unit.required === false && ' · Optional'}</p>
+        <p className="eyebrow">{unit.chapter} · Lesson {position + 1} of {outline.length}{unit.required === false && ' · Optional'}</p>
         <h2 id="module-title" tabIndex={-1}>{unit.title}</h2>
         <p className="muted">Your lesson and reflection responses are private.</p>
         {initialAssessment && <Link className="secondary" href={initialAssessment}>Open optional initial assessment</Link>}
         <CourseLessonForm key={lesson.id + ':' + lesson.revision} slug={book.slug} lesson={lesson.id}
           revision={lesson.revision} version={lesson.writeVersion} initialComplete={lesson.completed}
           reflectionIds={lesson.content.blocks.flatMap(block => block.kind === 'reflection' && !block.guided ? [block.id] : [])}
-          nextHref={next ? lessonPath + next.id : finalAssessment ?? completion}>
+          onCompleteHref={!workbook.fullAccess && (!next || next.locked) ? completionTarget : undefined}
+          nextHref={next && !next.locked ? lessonPath + next.id : finalAssessment ?? completionTarget}>
           <WorkbookBlocks content={lesson.content} answers={lesson.answers} activityHref={lessonPath + lesson.id + '&activity='}
             excludeActivities={book.slug === 'beyond-the-box' ? [identityReflectionIds.initial, identityReflectionIds.final, identityReflectionJournal.id].map(id => 'custom:' + id) : []}
             embedded={<EmbeddedActivities workbook={workbook} lesson={lesson} />} />
         </CourseLessonForm>
         <div className="module-travel">
           {finalAssessment && lesson.completed && <Link className="secondary" href={finalAssessment}>Open optional final assessment</Link>}
-          {previous && <Link className="text-button" href={lessonPath + previous.id}><ArrowLeft size={15} aria-hidden /> Previous lesson</Link>}
-          {next ? <Link className="text-button" href={lessonPath + next.id}>Next lesson <ArrowRight size={15} aria-hidden /></Link> :
-            <Link className="text-button" href={completion}>View course progress <ArrowRight size={15} aria-hidden /></Link>}
+          {previous && !previous.locked && <Link className="text-button" href={lessonPath + previous.id}><ArrowLeft size={15} aria-hidden /> Previous lesson</Link>}
+          {next && !next.locked ? <Link className="text-button" href={lessonPath + next.id}>Next lesson <ArrowRight size={15} aria-hidden /></Link> :
+            <Link className="text-button" href={completionTarget}>{workbook.fullAccess ? 'View course progress' : 'Unlock the full workbook'} <ArrowRight size={15} aria-hidden /></Link>}
         </div>
       </section>
     </div>

@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const { slug, document } = await params;
   if (!slugSchema.safeParse(slug).success || (document !== 'growth-plan' && document !== 'certificate')) return documentUnavailable();
   const workbook = await publishedWorkbook(slug);
-  if (!workbook?.book.course) return documentUnavailable();
+  if (!workbook?.book.course || !workbook.fullAccess) return documentUnavailable();
 
   if (document === 'growth-plan') {
     const lessonId = z.uuid().safeParse(new URL(request.url).searchParams.get('lesson'));

@@ -13,7 +13,7 @@ test('edits course settings, uploads a cover and previews a formatted lesson on 
   await page.getByLabel('Cover image').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: pixel });
   await page.getByRole('button', { name: 'Save course details' }).click();
   await expect(page.getByRole('heading', { name: 'Beyond the Box Revised' })).toBeVisible();
-  await page.getByRole('link', { name: 'The Labels We Carry', exact: true }).click();
+  await page.getByRole('link', { name: 'What Is Your Box?', exact: true }).click();
   const writer = page.getByRole('textbox', { name: 'Educational content' });
   await writer.fill('A formatted opening for the lesson.');
   await writer.press('Control+a');

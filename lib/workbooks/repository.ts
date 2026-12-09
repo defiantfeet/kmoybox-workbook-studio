@@ -40,6 +40,7 @@ export async function publishedWorkbook(slug: string) {
   let book: WorkbookRecord | undefined;
   let modules: { id: string; content: ModuleContent; revision: number }[];
   let responses: ModuleProgress[];
+  let fullAccess = true;
   if (demo) {
     const state = await readDemoWorkbooks();
     book = state.books.find(item => item.slug === slug);
@@ -52,13 +53,24 @@ export async function publishedWorkbook(slug: string) {
     await syncCourseReleases(client);
     const access = await client.rpc('engine_can_read_workbook', { book_slug: slug });
     if (access.error) throw new Error('Workbook access could not be checked.');
-    if (access.data !== true) return null;
+    fullAccess = access.data === true;
+    if (!fullAccess) {
+      const preview = await client.rpc('engine_has_course_preview', { book_slug: slug });
+      if (preview.error) throw new Error('Workbook preview access could not be checked.');
+      if (!preview.data) return null;
+    }
     const { data, error } = await client.from('engine_workbooks')
       .select('slug,title,summary,sample,course,engine_modules!engine_modules_workbook_slug_fkey(id,content,revision)').eq('slug', slug).maybeSingle();
     if (error) throw new Error('The workbook could not load.');
     if (!data || data.sample) return null;
     book = data;
     modules = data.engine_modules;
+    if (!fullAccess) {
+      const offer = await client.rpc('course_public_offer', { book_slug: slug });
+      if (offer.error) throw new Error('The workbook preview could not be loaded.');
+      const allowed = new Set((offer.data?.lessons ?? []).filter((item: { free: boolean }) => item.free).map((item: { id: string }) => item.id));
+      modules = modules.filter(item => allowed.has(item.id));
+    }
     if (!modules.length) return null;
     const { data: rows, error: responseError } = await client.from('engine_progress')
       .select('module_id,revision,write_version,answers,completed,completed_at,updated_at').eq('user_id', user.id).in('module_id', modules.map(item => item.id));
@@ -67,7 +79,7 @@ export async function publishedWorkbook(slug: string) {
   }
   if (!book || !modules.length) return null;
   return {
-    book,
+    book, fullAccess,
     modules: ordered(modules).map(item => {
       const saved = responses.find(response => response.module_id === item.id);
       return { ...item, answers: saved?.answers ?? {}, writeVersion: saved?.write_version ?? (saved ? 1 : 0), updatedAt: saved?.updated_at, completedAt: saved?.completed_at ?? saved?.updated_at, completed: !!saved?.completed && saved.revision === item.revision };
