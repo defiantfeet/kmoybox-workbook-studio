@@ -128,3 +128,24 @@ Select a course from **Account → Workbook content editor**. The Course Builder
 Paid courses use the Studio's existing one-time **Stripe Test Checkout**. Save a USD amount and its matching Stripe Test Price ID. Duplicating a paid course copies the amount and requires a separate Test Price ID before release. A scheduled release captures the saved course snapshot in UTC and is promoted by the first relevant signed-in Studio request at or after that time. Edits made after scheduling stay in the draft. Unpublishing or archiving removes customer access while retaining purchase and progress records.
 
 Statistics count distinct members with a paid purchase or saved lesson activity. Course completion requires every currently published lesson revision. The editor allowlist authorizes both the server actions and the database commands. Statistics contain totals only. For rollback, restore the previous application and use the matching SQL in `supabase/rollback/`. Drafts, covers, published lessons, and learner records are retained.
+
+### Course exercises and private autosave
+
+The Apply section of a published lesson opens a course-scoped activity and provides a return link to the originating lesson. Course variants reuse the Personal Growth tools' controls and templates. Standalone histories, journals, goals, and reminders keep their existing data and behavior. Existing workbook response forms and lesson completion rules stay in place.
+
+To attach an additional activity, open a lesson in the Course Builder and use **Custom exercises → Import exercise definitions (JSON)**. The import accepts an array of definitions with a UUID `id`, `title`, optional `instructions`, and a `fields` array. Each field has a stable string `id`, `label`, and `kind`. Use `short`, `journal`, `multiple`, `rating`, `table`, `ranking`, or `plan`. Multiple-selection and ranking fields take `options` with IDs and labels and a selection `limit`. Rating fields take `min` and `max`. Tables take a `columns` array. Use a fresh ID for a new exercise instance, and keep the ID when updating the same exercise. For example:
+
+```json
+[
+  {
+    "id": "4d5f6629-b0b5-4cbd-b499-3f5d5ffbbcb6",
+    "title": "What I want to practice",
+    "fields": [
+      { "id": "reflection", "label": "What did I notice?", "kind": "journal" },
+      { "id": "next-step", "label": "Make an action plan", "kind": "plan" }
+    ]
+  }
+]
+```
+
+Autosave validates the live lesson and checks the saved version before every write. Saved exercises reopen from the database and are included in the member's personal data export and reset. With the existing `STUDIO_AUTH_SECRET` configured and Web Crypto available, unsent changes use encrypted same-tab session storage for recovery across reloads for up to 24 hours. When another tab has saved a newer version, the learner can download the unsaved copy and reload the server version. The rollback disables further writes by the feature while retaining attempts and their export/reset support.

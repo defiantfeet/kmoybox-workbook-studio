@@ -10,6 +10,7 @@ import {
   emptyValues, practiceLabels, valueGroups, valueLibrary, valuePrompts,
   type PracticeKind, type PromptKey, type ValueDefinition, type ValuePractice, type ValuesDraft, type ValuesVersion,
 } from '../lib/becoming/values';
+import { ValuesOrder, ValuesPicker } from './values-controls';
 import { StudioForm } from './forms';
 
 const stages = [
@@ -26,18 +27,6 @@ function valueIndex(custom: ValueDefinition[]) {
   return new Map([...valueLibrary, ...custom].map(entry => [entry.id, entry]));
 }
 
-function Picker({ values, selected, limit, onChange }: {
-  values: ValueDefinition[]; selected: string[]; limit: number; onChange: (ids: string[]) => void;
-}) {
-  return <div className="values-options">
-    {values.map(value => <label className="values-option" key={value.id}>
-      <input type="checkbox" checked={selected.includes(value.id)}
-        disabled={selected.length >= limit && !selected.includes(value.id)}
-        onChange={event => onChange(event.target.checked ? [...selected, value.id] : selected.filter(id => id !== value.id))} />
-      <span><strong>{value.label}</strong><small>{value.definition}</small></span>
-    </label>)}
-  </div>;
-}
 
 const statementTemplates = {
   principles: 'The values I choose to live by are {values}.',
@@ -267,7 +256,7 @@ export function ValuesAssessment({ draft: initial, history, legacy, practices, i
             })}
             {stage === 2 && <>
               {selected.length > 0 && <p className="muted">Selected: {fromIds(selected).map(value => value.label).join(', ')}</p>}
-              <Picker values={library} selected={selected} limit={15} onChange={ids => setDraft(old => {
+              <ValuesPicker values={library} selected={selected} limit={15} onChange={ids => setDraft(old => {
                 const shortlist = old.shortlist.filter(id => ids.includes(id));
                 return { ...old, selected: ids, shortlist, ranked: old.ranked.filter(id => shortlist.includes(id)) };
               })} />
@@ -275,23 +264,17 @@ export function ValuesAssessment({ draft: initial, history, legacy, practices, i
           </>}
           {stage === 3 && <>
             <p role="status">{shortlist.length} of 10 shortlisted. Choose the ten that best reflect the choices you want to make.</p>
-            <Picker values={fromIds(selected)} selected={shortlist} limit={10} onChange={ids => setDraft(old =>
+            <ValuesPicker values={fromIds(selected)} selected={shortlist} limit={10} onChange={ids => setDraft(old =>
               ({ ...old, shortlist: ids, ranked: old.ranked.filter(id => ids.includes(id)) }))} />
           </>}
           {stage === 4 && <>
             <p role="status">{ranked.length} of 5 core values selected.</p>
-            <Picker values={fromIds(shortlist)} selected={ranked} limit={5} onChange={ids => setDraft(old =>
+            <ValuesPicker values={fromIds(shortlist)} selected={ranked} limit={5} onChange={ids => setDraft(old =>
               ({ ...old, ranked: ids }))} />
           </>}
           {stage === 5 && <>
             <p>Move each value up or down until the order reflects how you want to prioritize them right now.</p>
-            <ol className="values-ranked">{fromIds(ranked).map((value, index) => <li key={value.id}>
-              <div className="values-rank-row"><strong>{value.label}</strong>
-                <button type="button" className="secondary" disabled={index === 0} onClick={() => changeRank(index, -1)} aria-label={'Move ' + value.label + ' up'}>Move up</button>
-                <button type="button" className="secondary" disabled={index === ranked.length - 1} onClick={() => changeRank(index, 1)}
-                  aria-label={'Move ' + value.label + ' down'}>Move down</button>
-              </div>
-            </li>)}</ol>
+            <ValuesOrder items={fromIds(ranked)} move={changeRank} />
           </>}
           {stage === 6 && <>
             <p>Reflect at your own pace. You can leave a question blank and return later.</p>

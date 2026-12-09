@@ -1,11 +1,13 @@
 import { RichText } from './rich-text';
 import Link from 'next/link';
+import { lessonActivities } from '../lib/workbooks/course-tool-catalog';
 import { findModule } from '../lib/becoming/catalog';
 import type { AnswerValue, Block, ModuleContent } from '../lib/workbooks/schema';
 
-export function WorkbookBlocks({ content, answers = {} }: {
+export function WorkbookBlocks({ content, answers = {}, activityHref }: {
   content: ModuleContent;
   answers?: Record<string, AnswerValue>;
+  activityHref?: string;
 }) {
   function renderBlock(block: Block) {
     const answer = answers[block.id];
@@ -56,9 +58,11 @@ export function WorkbookBlocks({ content, answers = {} }: {
     </section>
     {tool && <section className="module-blocks">
       <h3>Apply</h3>
-      <Link className="text-button" href={'/becoming/' + tool.slug} target="_blank" rel="noopener noreferrer">
-        Open {tool.title} (new tab)
-      </Link>
+      {activityHref ? lessonActivities(content).map(activity => <Link key={activity.key} className="text-button"
+        href={activityHref + encodeURIComponent(activity.key)}>Open {activity.title}</Link>) :
+        <Link className="text-button" href={'/becoming/' + tool.slug} target="_blank" rel="noopener noreferrer">
+          Open {tool.title} (new tab)
+        </Link>}
     </section>}
     <section className="module-blocks">
       <h3>Reflect</h3>

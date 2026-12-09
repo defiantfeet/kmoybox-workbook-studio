@@ -629,3 +629,8 @@ fieldset.exercise-options { display: grid; gap: 10px; }
 .rich-editor-input ul, .rich-text ul { list-style: disc; padding-inline-start: 1.5rem; }
 .rich-editor-input ol, .rich-text ol { list-style: decimal; padding-inline-start: 1.5rem; }
 .rich-editor .actions { flex-wrap: wrap; }
+
+.course-exercise { max-width: 54rem; }
+.course-exercise-fields > fieldset { min-width: 0; }
+.course-exercise-row { border: 1px solid var(--line, #dbcfc9); border-radius: 10px; padding: .75rem; }
+.course-exercise .actions { flex-wrap: wrap; }

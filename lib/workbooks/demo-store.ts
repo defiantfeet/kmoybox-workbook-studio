@@ -7,9 +7,11 @@ import { moduleSchema, type ModuleProgress, type ModuleRecord, type WorkbookReco
 
 import { beyondTheBoxDraft } from './course-draft';
 
+import type { ExerciseAttempt } from './exercise-schema';
 import type { CourseBuilderState, CourseRelease } from './course-builder-model';
 
 export type DemoState = { books: (WorkbookRecord & { demoPrice?: number })[];
+  exerciseAttempts?: ExerciseAttempt[];
   builders?: Record<string, CourseBuilderState & { release?: CourseRelease }>;
   covers?: Record<string, { mime: string; image: string; slug: string }>; modules: ModuleRecord[]; progress: ModuleProgress[]; journal?: Journal[]; goals?: Goal[]; milestones?: Milestone[]; activity?: GoalActivity[]; legacyAnswers?: Answer[] };
 
@@ -56,8 +58,11 @@ function snapshot(id: string | undefined): DemoState {
 }
 
 const cookie = 'studio-workbook-session';
+export async function demoWorkbookSession() {
+  return (await cookies()).get(cookie)?.value;
+}
 export async function readDemoWorkbooks() {
-  return snapshot((await cookies()).get(cookie)?.value);
+  return snapshot(await demoWorkbookSession());
 }
 
 export async function changeDemoWorkbooks<T>(change: (state: DemoState) => T): Promise<T> {

@@ -9,6 +9,7 @@ import { pages, Shell } from '../../components/studio';
 import { Dashboard } from '../../components/dashboard';
 import { Account } from '../../components/account';
 import { ContentEditor } from '../../components/content-editor';
+import { CourseExercisePage } from '../../components/course-exercise-page';
 import { WorkbookEngine } from '../../components/workbook-engine';
 import { canEditWorkbooks, completedEngineCounts, publishedWorkbook, workbookLibrary } from '../../lib/workbooks/repository';
 import { dashboardReflection } from '../../lib/becoming/content-data';
@@ -18,7 +19,7 @@ import { demo, supabase } from '../../lib/session';
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string }>;
+  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; activity?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string }>;
 }) {
   const { section = [] } = await params;
   const [current = 'dashboard', slug] = section;
@@ -48,7 +49,8 @@ export default async function Page({ params, searchParams }: {
   const offer = engineLibrary.find(book => book.slug === slug);
   return <Shell current={current} name={name} sample={demo}>
     {current === 'dashboard' && reflection && <Dashboard name={name} data={data} now={now} engineLibrary={engineLibrary} reflection={reflection} {...await completedEngineCounts()} />}
-    {current === 'workbooks' && (engineBook ? <WorkbookEngine workbook={engineBook} selected={query.module} />
+    {current === 'workbooks' && (engineBook ? (query.activity ? <CourseExercisePage workbook={engineBook} lessonId={query.module} activityKey={query.activity} />
+      : <WorkbookEngine workbook={engineBook} selected={query.module} />)
       : offer && !offer.unlocked ? <LockedWorkbook book={offer} />
       : slug ? <Workbook slug={slug} data={data} /> : <Workbooks data={data} engineLibrary={engineLibrary} />)}
     {current === 'journal' && <Journal data={data} links={await workbookLinks(data, true)} attached={query.attach} reflection={reflection?.prompt} />}

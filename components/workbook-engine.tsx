@@ -24,6 +24,7 @@ export function WorkbookEngine({ workbook, selected, previewHref }: { workbook: 
   const chapterGroups = Map.groupBy(modules, item => course ? item.content.chapterOrder : item.content.chapter);
   const finished = modules.filter(item => item.completed).length;
   const href = previewHref ? previewHref + '&preview=1&module=' : '/workbooks/' + book.slug + '?module=';
+  const activityHref = course && !previewHref ? href + active.id + '&activity=' : undefined;
   const activeIndex = modules.findIndex(item => item.id === active.id);
   const previous = modules[activeIndex - 1];
   const next = modules[activeIndex + 1];
@@ -56,7 +57,7 @@ export function WorkbookEngine({ workbook, selected, previewHref }: { workbook: 
         <h2 id="module-title">{active.content.title}</h2>
         {active.completed && <p className="module-complete">{course ? 'Lesson' : 'Module'} complete</p>}
         {previewHref ? <fieldset disabled aria-label="Read-only lesson preview"><WorkbookBlocks content={active.content} /></fieldset> : <StudioForm key={active.id + ':' + active.revision} action={saveModuleResponses.bind(null, book.slug, active.id, active.revision)} className="stack">
-          <WorkbookBlocks content={active.content} answers={active.answers} />
+          <WorkbookBlocks content={active.content} answers={active.answers} activityHref={activityHref} />
           <div className="actions">
             <button type="submit" className="secondary" name="intent" value="save">Save responses</button>
             <button type="submit" className="primary" name="intent" value="complete">{active.completed ? 'Save and keep complete' : 'Complete ' + unit}</button>

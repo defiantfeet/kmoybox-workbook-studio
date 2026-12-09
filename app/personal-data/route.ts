@@ -7,7 +7,7 @@ export async function GET() {
   if (demo) {
     const [snapshot, workbook] = await Promise.all([demoSnapshot(), readDemoWorkbooks()]);
     data = { journalEntries: snapshot.journal, goals: snapshot.goals, milestones: snapshot.milestones,
-      goalHistory: snapshot.activity, workbookResponses: snapshot.answers, moduleResponses: workbook.progress };
+      goalHistory: snapshot.activity, workbookResponses: snapshot.answers, moduleResponses: workbook.progress, courseExerciseAttempts: workbook.exerciseAttempts ?? [] };
   } else {
     const { client } = await account();
     const result = await client.rpc('export_personal_activity');

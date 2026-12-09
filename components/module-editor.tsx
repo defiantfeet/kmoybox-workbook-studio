@@ -6,6 +6,7 @@ import { saveModuleDraft } from '../lib/workbooks/actions';
 import { moduleSchema, type Block, type ModuleContent } from '../lib/workbooks/schema';
 import { modules as growthTools } from '../lib/becoming/catalog';
 import { RichTextEditor } from './rich-text-editor';
+import { activitiesSchema } from '../lib/workbooks/exercise-schema';
 import type { CourseGroup } from '../lib/workbooks/course-builder-model';
 import { WorkbookBlocks } from './workbook-blocks';
 
@@ -80,6 +81,31 @@ export function ModuleEditor({ slug, id, version, initial, course, groups }: {
     }
   }
 
+  async function importActivities(file: File) {
+    if (!lesson) return;
+    if (file.size > 96_000) {
+      setPreviewError('Choose an exercise definitions file under 96 KB.');
+      return;
+    }
+    try {
+      const parsed = activitiesSchema.safeParse(JSON.parse(await file.text()));
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        setPreviewError('Exercise definitions: ' + issue.path.join(' · ') + ' ' + issue.message);
+        return;
+      }
+      const byId = new Map(lesson.activities?.map(item => [item.id, item]));
+      for (const item of parsed.data) byId.set(item.id, item);
+      if (byId.size > 12) {
+        setPreviewError('A lesson can contain up to 12 custom exercises.');
+        return;
+      }
+      patch('courseLesson', { ...lesson, activities: [...byId.values()] });
+    } catch {
+      setPreviewError('Choose a valid JSON exercise definitions file.');
+    }
+  }
+
   function showPreview() {
     const parsed = moduleSchema.safeParse(content);
     if (!parsed.success) {
@@ -127,6 +153,17 @@ export function ModuleEditor({ slug, id, version, initial, course, groups }: {
           <label>Affirmation<textarea required maxLength={500} rows={2} value={lesson.affirmation}
             onChange={event => patch('courseLesson', { ...lesson, affirmation: event.target.value })} /></label>
         </div>}
+        {lesson && <details>
+          <summary>Custom exercises</summary>
+          {lesson.activities?.length ? <ul className="editor-list">{lesson.activities.map(item =>
+            <li key={item.id}>{item.title}</li>)}</ul> : null}
+          <label>Import exercise definitions (JSON)<input type="file" accept=".json,application/json" onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void importActivities(file);
+          }} /></label>
+          <p className="muted">Definitions with a matching ID update the existing exercise. Save the lesson draft to retain your changes.</p>
+        </details>}
         <div className="stack">
           {content.blocks.map((block, index) => <fieldset key={block.id} className="editor-block">
             <legend>{index + 1}. {course && block.kind === 'lesson' ? 'Educational content'
