@@ -8,6 +8,7 @@ import { authURL } from '../auth/recovery';
 import type { ActionState } from '../actions';
 import { syncCourseReleases } from '../workbooks/repository';
 import { slugSchema } from '../workbooks/schema';
+import { liveCourseOffer, liveCourseSalesEnabled } from './live-course';
 import { checkoutStripe, livePayments, webhookSecret } from './stripe';
 
 type Reserved = {
@@ -18,15 +19,20 @@ type Reserved = {
 const error = (message: string): ActionState => ({ message, error: true });
 
 export async function startWorkbookCheckout(slug: string): Promise<ActionState> {
+  const production = process.env.VERCEL_ENV === 'production';
+  const toolkit = slug === 'holiday-boundaries-toolkit';
+  const liveCourse = production && !toolkit && liveCourseSalesEnabled() ? liveCourseOffer(slug) : null;
   if (demo || !slugSchema.safeParse(slug).success
-    || (process.env.VERCEL_ENV === 'production' && (!livePayments || slug !== 'holiday-boundaries-toolkit'))) {
+    || (production && (!livePayments || (!toolkit && !liveCourse)))) {
     return error('Checkout is unavailable for this workbook.');
   }
   const { user, client } = await account();
   await syncCourseReleases(client);
   const commerce = await client.rpc('course_public_offer', { book_slug: slug });
   if (commerce.error) return error('Checkout could not start. Try again.');
-  if (commerce.data && livePayments) return error('Course checkout is unavailable in live mode.');
+  if (production && (liveCourse ? commerce.data?.paid !== true || commerce.data?.purchasable !== true : !!commerce.data)) {
+    return error('Checkout is unavailable for this workbook.');
+  }
   const successPath = commerce.data ? '/workbooks/' + slug + '?checkout=complete&learn=1' : '/purchases?checkout=complete';
   const successURL = authURL(successPath);
   const cancelURL = authURL('/workbooks/' + slug + (commerce.data ? '?upgrade=1&checkout=cancelled' : ''));
@@ -39,6 +45,7 @@ export async function startWorkbookCheckout(slug: string): Promise<ActionState> 
   if (reserved.error) return error('Checkout could not start. Try again.');
   if (!reserved.data) return error('This workbook is unavailable for purchase or already unlocked.');
   const order = reserved.data as Reserved;
+  if (liveCourse && !liveCourse.prices.includes(order.stripe_price_id)) return error('This price is unavailable.');
   let destination: string;
 
   try {
@@ -53,7 +60,8 @@ export async function startWorkbookCheckout(slug: string): Promise<ActionState> 
       }
       const price = await stripe.prices.retrieve(order.stripe_price_id);
       if (price.livemode !== livePayments || !price.active || price.type !== 'one_time'
-        || price.unit_amount !== order.amount || price.currency !== order.currency) {
+        || price.unit_amount !== order.amount || price.currency !== order.currency
+        || (liveCourse && price.product !== liveCourse.product)) {
         return error('This price is unavailable.');
       }
       const metadata = { studio_purchase_id: order.id };

@@ -1,4 +1,5 @@
 import { accountAdmin } from '../../../lib/auth/credentials';
+import { hasLiveCourseSession } from '../../../lib/payments/live-course';
 import { paymentEvent, verifyStripeEvent } from '../../../lib/payments/events';
 import { checkoutStripe, livePayments, webhookSecret } from '../../../lib/payments/stripe';
 import { demo } from '../../../lib/session';
@@ -30,9 +31,12 @@ export async function POST(request: Request) {
     const admin = accountAdmin();
     if (!admin) return new Response(null, { status: 503 });
     if (process.env.VERCEL_ENV === 'production') {
-      const purchase = await admin.from('workbook_purchases').select('workbook_slug').eq('id', payment.purchase_id).maybeSingle();
+      const purchase = await admin.from('workbook_purchases').select('workbook_slug,stripe_session_id').eq('id', payment.purchase_id).maybeSingle();
       if (purchase.error) return new Response(null, { status: 500 });
-      if (!livePayments || purchase.data?.workbook_slug !== 'holiday-boundaries-toolkit') return new Response(null, { status: 204 });
+      // A live course Checkout is bound before its URL is returned. Honor its
+      // payment and refund events even if new course sales have been disabled.
+      if (!livePayments || !purchase.data || (purchase.data.workbook_slug !== 'holiday-boundaries-toolkit'
+        && !hasLiveCourseSession(purchase.data.stripe_session_id))) return new Response(null, { status: 204 });
     }
     const result = await admin.rpc('record_workbook_payment', payment);
     if (result.error) return new Response(null, { status: 500 });

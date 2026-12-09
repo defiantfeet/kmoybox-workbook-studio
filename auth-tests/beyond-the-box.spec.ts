@@ -360,6 +360,15 @@ test('public and free course access survives payment, refund and a new purchase'
     expect(paidExercise.data?.status).toBe('unavailable');
     expect((await buyer.api.rpc('course_conversion_report', { book_slug: slug })).error?.code).toBe('42501');
 
+    await page.goto(path + '?upgrade=1');
+    const unlock = page.getByRole('button', { name: beyondTheBoxCommerce.purchase_button, exact: true });
+    await expect(unlock).toBeVisible();
+    if (process.env.STUDIO_AUTH_TEST_CHECKOUT_UNCONFIGURED === '1') {
+      await unlock.click();
+      await expect(page.getByText('Checkout is unavailable.', { exact: true })).toBeVisible();
+      expect((await buyer.api.rpc('course_public_offer', { book_slug: slug })).data.fullAccess).toBe(false);
+    }
+
     const pending = await service.rpc('reserve_workbook_checkout', { book_slug: slug, owner_id: buyer.id });
     expect(pending.error).toBeNull();
     expect(pending.data).toMatchObject({ amount: 999, stripe_price_id: 'price_synthetic_intro' });
@@ -371,6 +380,9 @@ test('public and free course access survives payment, refund and a new purchase'
     await page.goto(path + '?checkout=complete&learn=1');
     await expect(page.getByRole('heading', { name: dayTwo.draft.title })).toBeVisible();
     await expect(page.getByText('Purchase confirmed. Your full workbook is unlocked.')).toBeVisible();
+    const unlocked = await buyer.api.from('engine_modules').select('id').eq('workbook_slug', slug);
+    expect(unlocked.error).toBeNull();
+    expect(unlocked.data?.map(item => item.id).sort()).toEqual(drafts.map(item => item.id).sort());
     await page.goto(path + '?module=' + dayOne.id);
     await expect(page.getByRole('textbox', { name: /List three labels/ })).toHaveValue(marker);
 

@@ -58,3 +58,20 @@ test('live fulfillment requires live signed events, sessions and payment intents
   await expect(paymentEvent(checkoutEvent(), lookup, true)).resolves.toBeNull();
   await expect(paymentEvent(event, { ...lookup, payment: async () => intent }, true)).resolves.toBeNull();
 });
+
+test('live course checkout requires an explicit product and price mapping', async () => {
+  const { liveCourseOffer, hasLiveCourseSession } = await import('../lib/payments/live-course');
+  const config = JSON.stringify({
+    'beyond-the-box': { product: 'prod_course', prices: ['price_regular', 'price_intro'] },
+  });
+  expect(liveCourseOffer('beyond-the-box', config)).toEqual({
+    product: 'prod_course', prices: ['price_regular', 'price_intro'],
+  });
+  expect(liveCourseOffer('other-course', config)).toBeNull();
+  expect(liveCourseOffer('constructor', config)).toBeNull();
+  expect(liveCourseOffer('beyond-the-box', '{')).toBeNull();
+  expect(liveCourseOffer('beyond-the-box', '{"beyond-the-box":{"product":"prod_course","prices":[]}}')).toBeNull();
+  expect(hasLiveCourseSession('cs_live_bound')).toBe(true);
+  expect(hasLiveCourseSession('cs_test_bound')).toBe(false);
+  expect(hasLiveCourseSession(null)).toBe(false);
+});

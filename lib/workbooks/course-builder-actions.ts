@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import type { ActionState } from '../actions';
 import { demo } from '../session';
-import { testStripe } from '../payments/stripe';
+import { checkoutStripe } from '../payments/stripe';
+import { liveCourseOffer } from '../payments/live-course';
 import { imageType } from '../raster-image';
 import { courseBuilder } from './course-builder-data';
 import type { CourseRelease, CourseSettings } from './course-builder-model';
@@ -49,7 +50,7 @@ export async function manageCourse(slug: string, version: number, _: ActionState
     const stripePriceId = input(form, 'stripePriceId');
     if (!book.success || !course.success || (dollars && !/^\d{1,6}(\.\d{1,2})?$/.test(dollars))
       || (amount !== 0 && (amount < 50 || amount > 99999999 || !/^price_[a-zA-Z0-9_]{1,200}$/.test(stripePriceId)))) {
-      return fail('Enter valid course details. Paid courses need a price of at least $0.50 and a Stripe Test Price ID.');
+      return fail('Enter valid course details. Paid courses need a price of at least $0.50 and a Stripe Price ID.');
     }
     settings = { title: book.data.title, summary: book.data.summary, course: course.data, amount, stripePriceId: amount ? stripePriceId : null };
     const file = form.get('cover');
@@ -79,14 +80,21 @@ export async function manageCourse(slug: string, version: number, _: ActionState
       at = new Date(instant).toISOString();
     }
     if (current.settings.amount && !demo) {
-      const stripe = testStripe();
-      if (!stripe || !current.settings.stripePriceId) return fail('Configure Stripe Test Checkout before releasing a paid course.');
+      const production = process.env.VERCEL_ENV === 'production';
+      const configured = production ? liveCourseOffer(slug) : null;
+      const stripe = checkoutStripe(production);
+      const priceId = current.settings.stripePriceId;
+      if (!stripe || !priceId || (production && !configured?.prices.includes(priceId))) {
+        return fail('Configure the Stripe price before releasing a paid course.');
+      }
       try {
-        const price = await stripe.prices.retrieve(current.settings.stripePriceId);
-        if (price.livemode || !price.active || price.type !== 'one_time' || price.currency !== 'usd'
-          || price.unit_amount !== current.settings.amount) return fail('The Stripe Test Price must match the saved USD price.');
+        const price = await stripe.prices.retrieve(priceId);
+        if (price.livemode !== production || !price.active || price.type !== 'one_time' || price.currency !== 'usd'
+          || price.unit_amount !== current.settings.amount || (configured && price.product !== configured.product)) {
+          return fail('The Stripe price must be active and match the course and saved USD price.');
+        }
       } catch {
-        return fail('The Stripe Test Price could not be verified.');
+        return fail('The Stripe price could not be verified.');
       }
     }
     released = {
@@ -195,7 +203,7 @@ export async function manageCourse(slug: string, version: number, _: ActionState
       payload: settings ? { ...settings, image, mime } : { slug: newSlug, at, versions, groups,
         patches: Array.from(patches, ([id, content]) => ({ id, content })) },
     });
-    if (result.error?.code === '23505') return fail('The course URL or Stripe Test Price is already in use.');
+    if (result.error?.code === '23505') return fail('The course URL or Stripe Price is already in use.');
     if (result.error) return fail('The course action could not be saved. Check the draft and try again.');
     if (!result.data) return fail(newSlug ? 'That course URL is already in use.' : stale);
   }

@@ -9,6 +9,12 @@ const customer = '/workbooks/' + book.slug;
 
 test('the draft faithfully maps all 21 source lessons and both assessments', () => {
   expect(beyondTheBox.modules).toHaveLength(7);
+  expect(beyondTheBoxBibliography).toHaveLength(16);
+  const dois = beyondTheBoxBibliography.flatMap(item => item.doi ? [item.doi.toLowerCase()] : []);
+  expect(new Set(dois).size).toBe(dois.length);
+  expect(beyondTheBoxBibliography.find(item => item.id === 'beck-cbt')).toMatchObject({
+    year: 2021, edition: '3rd', verificationSource: expect.stringContaining('/excerpts/beck4_ch11.pdf'),
+  });
   expect(new Set(beyondTheBoxBibliography.map(item => item.id)).size).toBe(beyondTheBoxBibliography.length);
   expect(drafts.flatMap(item => item.draft.courseLesson?.foundations?.flatMap(entry => entry.references.map(source => source.id)) ?? []).sort()
     .filter((value, index, array) => index === 0 || value !== array[index - 1]))

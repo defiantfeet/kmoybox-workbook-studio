@@ -11,10 +11,6 @@ export function checkoutStripe(live = livePayments) {
   return new Stripe(key, { maxNetworkRetries: 2, timeout: 15_000 });
 }
 
-export function testStripe() {
-  return checkoutStripe(false);
-}
-
 export function webhookSecret() {
   const secret = livePayments ? process.env.STRIPE_LIVE_WEBHOOK_SECRET : process.env.STRIPE_TEST_WEBHOOK_SECRET;
   return secret?.startsWith('whsec_') ? secret : null;

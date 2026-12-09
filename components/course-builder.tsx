@@ -37,7 +37,7 @@ export function CourseBuilderControls({ data, base }: { data: Builder; base: str
               <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
             </select></label>
             <label>Price in USD<input name="price" type="number" step="0.01" min={0} max={999999.99} defaultValue={(settings.amount / 100).toFixed(2)} /></label>
-            <label>Stripe Test Price ID<input name="stripePriceId" maxLength={206} defaultValue={settings.stripePriceId ?? ''} /></label>
+            <label>Stripe Price ID<input name="stripePriceId" maxLength={206} defaultValue={settings.stripePriceId ?? ''} /></label>
             <label>Cover image<input name="cover" type="file" accept="image/png,image/jpeg,image/webp" /></label>
           </div>
           <p className="muted">Choose a PNG, JPEG, or WebP up to 512 KB. Use $0 for a free course.</p>

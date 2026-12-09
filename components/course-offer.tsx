@@ -16,8 +16,8 @@ export function CoursePrice({ offer }: { offer: CourseOffer }) {
 }
 
 function Purchase({ offer, label, signedIn }: { offer: CourseOffer; label: string; signedIn: boolean }) {
-  if (!signedIn) return <Link className="primary" href={'/login?course=' + offer.slug + '&intent=unlock'}>{label}</Link>;
   if (!offer.purchasable) return <p className="muted">Checkout is currently unavailable.</p>;
+  if (!signedIn) return <Link className="primary" href={'/login?course=' + offer.slug + '&intent=unlock'}>{label}</Link>;
   return <StudioForm action={startWorkbookCheckout.bind(null, offer.slug)}><button className="primary">{label}</button></StudioForm>;
 }
 
