@@ -704,3 +704,8 @@ fieldset.exercise-options { display: grid; gap: 10px; }
 .identity-reflection-bar:first-of-type meter {
   opacity: .6;
 }
+
+.academic-citation a { overflow-wrap: anywhere; }
+.academic-citation .eyebrow { margin-bottom: .35rem; }
+.academic-reading summary { font-weight: 650; }
+.academic-reading[open] summary { margin-bottom: 1rem; }

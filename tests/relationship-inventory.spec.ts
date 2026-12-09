@@ -14,6 +14,7 @@ test('Relationship Inventory offers private labels and optional reflections and 
   await page.getByText('Reflection questions (optional)', { exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Can I express disagreement?' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await expect(page).toHaveTitle('KMOYBOX Workbook Studio');
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
 });
 

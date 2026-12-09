@@ -9,6 +9,7 @@ import { contentEditorPath } from '../lib/becoming/content-catalog';
 import { demo } from '../lib/session';
 import { Heading } from './studio';
 import { courseBuilder } from '../lib/workbooks/course-builder-data';
+import { AcademicReferenceEditor } from './academic-reference-editor';
 import { CourseCommerceEditor } from './course-commerce-editor';
 import { CourseBuilderControls, CourseOutline } from './course-builder';
 import { beyondTheBoxDraft } from '../lib/workbooks/course-draft';
@@ -102,6 +103,7 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
         </section>
         </div>
         <div className="stack">
+        {course && !query.module && <AcademicReferenceEditor slug={book.slug} lessons={drafts} />}
         {course && !query.module && <CourseCommerceEditor slug={book.slug} lessons={drafts} />}
         {query.module && !archived && <section className="panel form-panel" aria-labelledby="module-editor-title">
           <h2 id="module-editor-title">{course ? (selected ? 'Edit lesson' : 'Create a lesson') : (selected ? 'Edit module' : 'Create a module')}</h2>

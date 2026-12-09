@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Lock } from 'lucide-react';
+import { ReferencesLink } from './academic-references';
 import { certificateEligible, certificatePdfPath } from '../lib/workbooks/course-certificate';
 import { studioPath } from '../lib/studio-path';
 import type { CourseOutlineLesson, CourseProgress } from '../lib/workbooks/course-learning';
@@ -72,6 +73,7 @@ export function CourseLanding({ book, outline, enrolled }: {
   return <div className="course-experience stack">
     <Link href="/workbooks" className="text-button back"><ArrowLeft size={16} aria-hidden /> All workbooks</Link>
     <CourseBanner book={book} cover>
+      <ReferencesLink slug={book.slug} />
       <p>{book.summary}</p>
       <p className="course-facts">{book.course?.durationDays} days · {outline.length} lessons · {book.course?.difficulty} · Self-paced</p>
       {enrolled ? <div className="actions">
@@ -104,6 +106,7 @@ export function CourseCompletion({ book, lessons, resume, completedAt, finalAsse
     <Link href="/my-workbooks" prefetch={false} className="text-button back"><ArrowLeft size={16} aria-hidden /> My Workbooks</Link>
     <CourseBanner book={book}>
       <h2>{complete ? 'Course complete' : 'Course progress'}</h2>
+      <ReferencesLink slug={book.slug} />
       <p>{finished} of {required.length} {required.length === 1 ? 'lesson' : 'lessons'} complete{required.length !== lessons.length && ' · Required lessons only'}</p>
       <Meter label="Course completion" percent={coursePercentage(finished, required.length)} />
       {complete && completedAt && <p>Completed <time dateTime={completedAt}>{completionDate.format(new Date(completedAt))}</time></p>}

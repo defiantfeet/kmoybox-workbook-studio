@@ -158,7 +158,7 @@ test('private growth plans and certificates enforce ownership and the 21-lesson 
       await page.getByLabel('Password', { exact: true }).fill(password);
       await page.getByRole('button', { name: 'Sign in' }).click();
       await expect(page).toHaveURL(url => url.pathname === prefix + '/' && !url.search);
-      return { client, page, id: created.data.user!.id };
+      return { client, page, email, password, id: created.data.user!.id };
     }));
     const [owner, other] = customers;
     expect((await owner.client.from('profiles').update({ display_name: 'Sofía Rivera' }).eq('id', owner.id)).error).toBeNull();
@@ -191,7 +191,7 @@ test('private growth plans and certificates enforce ownership and the 21-lesson 
     async function complete(lesson: typeof final) {
       const answers: Record<string, unknown> = {};
       for (const block of lesson.draft.blocks) {
-        if (block.kind === 'reflection') answers[block.id] = 'A private synthetic reflection.';
+        if (block.kind === 'reflection') answers[block.id] = 'Synthetic QA answer ' + block.id;
         if (block.kind === 'goal') answers[block.id] = { goal: 'Practice', step: 'Set a reminder', date: '' };
       }
       const result = await owner.client.rpc('save_course_lesson', {
@@ -204,6 +204,38 @@ test('private growth plans and certificates enforce ownership and the 21-lesson 
     for (const lesson of drafts.slice(0, -1)) await complete(lesson);
     expect((await owner.page.request.get(certificate)).status()).toBe(404);
     await complete(final);
+    const reader = prefix + '/workbooks/' + book.slug + '?module=' + final.id;
+    await owner.page.goto(reader);
+    await expect.poll(async () => {
+      const result = await owner.client.rpc('my_course_progress');
+      return result.data?.find((entry: { slug: string }) => entry.slug === book.slug)?.last_lesson_id;
+    }).toBe(final.id);
+    await owner.page.goto(prefix + '/account');
+    await owner.page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(owner.page).toHaveURL(prefix + '/login');
+    await owner.page.getByLabel('Email address').fill(owner.email);
+    await owner.page.getByLabel('Password', { exact: true }).fill(owner.password);
+    await owner.page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(owner.page).toHaveURL(url => url.pathname === prefix + '/' && !url.search);
+    await owner.page.goto(prefix + '/my-workbooks');
+    await expect(owner.page.getByText('Course complete · 21 of 21 lessons complete')).toBeVisible();
+    await owner.page.getByRole('link', { name: 'Revisit course: Beyond the Box' }).click();
+    await expect(owner.page).toHaveURL(reader);
+    for (const block of final.draft.blocks) {
+      if (block.kind === 'reflection') {
+        await expect(owner.page.getByRole('textbox', { name: block.prompt })).toHaveValue('Synthetic QA answer ' + block.id);
+      }
+    }
+    const saved = await owner.client.from('engine_progress').select('module_id,answers,completed').eq('user_id', owner.id);
+    expect(saved.error).toBeNull();
+    expect(saved.data).toHaveLength(21);
+    for (const lesson of drafts) {
+      const row = saved.data?.find(item => item.module_id === lesson.id);
+      expect(row?.completed).toBe(true);
+      for (const block of lesson.draft.blocks) {
+        if (block.kind === 'reflection') expect(row?.answers[block.id]).toBe('Synthetic QA answer ' + block.id);
+      }
+    }
     await owner.page.goto(prefix + '/workbooks/' + book.slug + '?completion=1');
     await expect(owner.page.getByRole('link', { name: 'Download your certificate PDF' })).toBeVisible();
     const result = await owner.page.request.get(certificate);

@@ -6,6 +6,7 @@ import type { publishedWorkbook } from '../lib/workbooks/repository';
 import type { CourseOutlineLesson } from '../lib/workbooks/course-learning';
 import { growthPlanKey } from '../lib/workbooks/growth-plan';
 import { identityReflectionHref, identityReflectionIds, identityReflectionJournal, identityReflectionPhase } from '../lib/workbooks/identity-reflection';
+import { FoundationReading, ReferencesLink } from './academic-references';
 import { CourseConversionEvent } from './course-conversion-events';
 import type { CourseOffer } from '../lib/workbooks/commerce';
 import { loadCourseExercises } from '../lib/workbooks/course-exercise-data';
@@ -74,6 +75,7 @@ export function CourseReader({ workbook, selected, offer }: { workbook: Workbook
     <div className="actions">
       <Link href="/my-workbooks" prefetch={false} className="text-button"><ArrowLeft size={16} aria-hidden /> My Workbooks</Link>
       <Link href={path + '?overview=1'} className="text-button">Course overview</Link>
+      <ReferencesLink slug={book.slug} />
     </div>
     <CourseBanner book={book}>
       <p>{done} of {required.length} {required.length === 1 ? 'lesson' : 'lessons'} complete{required.length !== outline.length && ' · Required lessons only'}</p>
@@ -100,6 +102,8 @@ export function CourseReader({ workbook, selected, offer }: { workbook: Workbook
             excludeActivities={book.slug === 'beyond-the-box' ? [identityReflectionIds.initial, identityReflectionIds.final, identityReflectionJournal.id].map(id => 'custom:' + id) : []}
             embedded={<EmbeddedActivities workbook={workbook} lesson={lesson} />} />
         </CourseLessonForm>
+        {lesson.content.courseLesson?.foundations?.length ? <FoundationReading
+          foundations={lesson.content.courseLesson.foundations} slug={book.slug} /> : null}
         <div className="module-travel">
           {finalAssessment && lesson.completed && <Link className="secondary" href={finalAssessment}>Open optional final assessment</Link>}
           {previous && !previous.locked && <Link className="text-button" href={lessonPath + previous.id}><ArrowLeft size={15} aria-hidden /> Previous lesson</Link>}

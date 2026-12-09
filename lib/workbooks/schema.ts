@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { academicBibliographySchema, academicFoundationsSchema } from './academic-schema';
 import { activitiesSchema } from './exercise-schema';
 import { richTextSchema } from './rich-text';
 import { findModule } from '../becoming/catalog';
@@ -31,6 +32,8 @@ const courseLessonSchema = z.object({
   objective: z.string().trim().min(1).max(500),
   durationMinutes: z.number().int().min(1).max(180),
   activities: activitiesSchema.optional(),
+  bibliography: academicBibliographySchema.optional(),
+  foundations: academicFoundationsSchema.optional(),
   growthTool: slugSchema.refine(slug => !!findModule(slug), 'Choose an existing Personal Growth tool.'),
   affirmation: z.string().trim().min(1).max(500),
 });

@@ -1,3 +1,4 @@
+import { FoundationNotes } from './academic-references';
 import { RichText } from './rich-text';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -54,6 +55,7 @@ export function WorkbookBlocks({ content, answers = {}, activityHref, embedded, 
     <section className="module-blocks">
       <h3>Learn</h3>
       {blocks.filter(block => block.kind === 'lesson').map(renderBlock)}
+      {lesson.foundations?.length ? <FoundationNotes foundations={lesson.foundations} /> : null}
     </section>
     <section className="module-blocks">
       <h3>Explore</h3>

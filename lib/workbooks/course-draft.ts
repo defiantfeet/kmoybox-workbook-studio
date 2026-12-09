@@ -2,7 +2,7 @@ import { courseOutlineValid, courseSchema, moduleSchema, workbookSchema } from '
 import { identityReflectionActivity, identityReflectionJournal } from './identity-reflection';
 import { manifestoId } from './commerce';
 import { growthPlanActivity } from './growth-plan';
-import { beyondTheBox } from '../../content/beyond-the-box';
+import { beyondTheBox, beyondTheBoxBibliography, beyondTheBoxFoundations } from '../../content/beyond-the-box';
 
 export function beyondTheBoxDraft() {
   const book = {
@@ -27,9 +27,17 @@ export function beyondTheBoxDraft() {
           { id: 'manifesto', label: 'My personal manifesto', kind: 'journal' },
         ],
       } : undefined;
+      const foundation = beyondTheBoxFoundations[chapterIndex * 3 + lessonIndex];
+      const [foundationTitle, note, ...sourceIds] = foundation;
+      const references = sourceIds.map(key => {
+        const source = beyondTheBoxBibliography.find(item => item.id === key);
+        if (!source) throw new Error('Unknown Beyond the Box reference: ' + key);
+        return source;
+      });
       const content = moduleSchema.parse({
         format: 1, title, chapter, chapterOrder: chapterIndex + 1, order: lessonIndex + 1,
-        courseLesson: { objective, durationMinutes, growthTool, affirmation, ...(assessment && { activities: last ? [assessment, identityReflectionJournal, growthPlanActivity()] : [assessment] }), ...(manifesto && { activities: [manifesto] }) },
+        courseLesson: { objective, durationMinutes, growthTool, affirmation,
+          foundations: [{ title: foundationTitle, note, references }], ...(assessment && { activities: last ? [assessment, identityReflectionJournal, growthPlanActivity()] : [assessment] }), ...(manifesto && { activities: [manifesto] }) },
         blocks: [
           { id: id(1), kind: 'lesson', body },
           { id: id(2), kind: 'reflection', prompt: guided, guided: true },

@@ -1,3 +1,5 @@
+import type { AcademicReference } from '../lib/workbooks/academic-schema';
+
 type Lesson = [
   title: string, objective: string, minutes: number, education: string, exercise: string,
   tool: string, reflection: string, assignment: string, affirmation: string,
@@ -173,3 +175,90 @@ export const beyondTheBoxIdentityReflection = {
   ],
   disclaimer: 'The KMOYBOX Identity Reflection Assessment is an original educational self-reflection tool. It is not a clinically validated psychological assessment, diagnostic instrument or measure of treatment effectiveness. Results are intended for personal reflection only. Changes in scores do not necessarily indicate psychological improvement or deterioration.',
 };
+
+const verificationDate = '2026-12-08';
+const crossref = (doi: string) => 'https://api.crossref.org/works/' + doi;
+const bookReference = (
+  id: string, authors: string[], year: number, title: string, container: string, url: string, edition?: string, verificationSource = url,
+): AcademicReference => ({ id, authors, year, title, container, url, edition, verificationSource, verifiedOn: verificationDate, kind: 'book', evidence: 'theory' });
+const article = (
+  id: string, authors: string[], year: number, title: string, container: string, volume: string, issue: string | undefined,
+  pages: string, doi: string, evidence: AcademicReference['evidence'], verificationSource = crossref(doi),
+): AcademicReference => ({ id, authors, year, title, container, volume, issue, pages, doi, evidence, verificationSource,
+  verifiedOn: verificationDate, kind: 'journal' });
+
+export const beyondTheBoxBibliography = [
+  bookReference('bandura-self-efficacy', ['Bandura, A.'], 1997, 'Self-efficacy: The exercise of control', 'W. H. Freeman',
+    'https://archive.org/details/selfefficacyexer0000band'),
+  article('baumeister-leary-belonging', ['Baumeister, R. F.', 'Leary, M. R.'], 1995,
+    'The need to belong: Desire for interpersonal attachments as a fundamental human motivation', 'Psychological Bulletin',
+    '117', '3', '497–529', '10.1037/0033-2909.117.3.497', 'review'),
+  bookReference('beck-cbt', ['Beck, J. S.'], 2020, 'Cognitive behavior therapy: Basics and beyond', 'Guilford Press',
+    'https://www.guilford.com/books/Cognitive-Behavior-Therapy/Judith-Beck/9781462544196', '3rd'),
+  article('crocker-wolfe-self-worth', ['Crocker, J.', 'Wolfe, C. T.'], 2001, 'Contingencies of self-worth',
+    'Psychological Review', '108', '3', '593–623', '10.1037/0033-295X.108.3.593', 'theory'),
+  article('deci-ryan-autonomy', ['Deci, E. L.', 'Ryan, R. M.'], 2000,
+    'The “what” and “why” of goal pursuits: Human needs and the self-determination of behavior',
+    'Psychological Inquiry', '11', '4', '227–268', '10.1207/S15327965PLI1104_01', 'theory'),
+  article('gollwitzer-intentions', ['Gollwitzer, P. M.'], 1999, 'Implementation intentions: Strong effects of simple plans',
+    'American Psychologist', '54', '7', '493–503', '10.1037/0003-066X.54.7.493', 'review'),
+  {
+    id: 'gollwitzer-sheeran-meta', authors: ['Gollwitzer, P. M.', 'Sheeran, P.'], year: 2006,
+    title: 'Implementation intentions and goal achievement: A meta-analysis of effects and processes',
+    kind: 'chapter', container: 'Advances in experimental social psychology', volume: '38', editors: 'M. P. Zanna (Ed.),',
+    pages: '69–119', publisher: 'Academic Press', doi: '10.1016/S0065-2601(06)38002-1', evidence: 'meta',
+    verifiedOn: verificationDate, verificationSource: crossref('10.1016/S0065-2601(06)38002-1'),
+  },
+  bookReference('hayes-act', ['Hayes, S. C.', 'Strosahl, K. D.', 'Wilson, K. G.'], 2012,
+    'Acceptance and commitment therapy: The process and practice of mindful change', 'Guilford Press',
+    'https://www.guilford.com/books/Acceptance-and-Commitment-Therapy/Hayes-Strosahl-Wilson/9781609189624', '2nd'),
+  article('khalsa-interoception', ['Khalsa, S. S.', 'Adolphs, R.', 'Cameron, O. G.', 'Critchley, H. D.', 'Davenport, P. W.',
+    'Feinstein, J. S.', 'Feusner, J. D.', 'Garfinkel, S. N.', 'Lane, R. D.', 'Mehling, W. E.', 'Meuret, A. E.',
+    'Nemeroff, C. B.', 'Oppenheimer, S.', 'Petzschner, F. H.', 'Pollatos, O.', 'Rhudy, J. L.', 'Schramm, L. P.',
+    'Simmons, W. K.', 'Stein, M. B.', 'Stephan, K. E.', 'Van den Bergh, O.', 'Van Diest, I.', 'von Leupoldt, A.',
+    'Paulus, M. P.', 'Interoception Summit 2016 participants'], 2018, 'Interoception and mental health: A roadmap',
+    'Biological Psychiatry: Cognitive Neuroscience and Neuroimaging', '3', '6', '501–513', '10.1016/j.bpsc.2017.12.004', 'review',
+    'https://pubmed.ncbi.nlm.nih.gov/29884281/'),
+  article('lally-habit-formation', ['Lally, P.', 'van Jaarsveld, C. H. M.', 'Potts, H. W. W.', 'Wardle, J.'], 2010,
+    'How are habits formed: Modelling habit formation in the real world', 'European Journal of Social Psychology',
+    '40', '6', '998–1009', '10.1002/ejsp.674', 'empirical'),
+  article('lieberman-affect-labeling', ['Lieberman, M. D.', 'Eisenberger, N. I.', 'Crockett, M. J.', 'Tom, S. M.', 'Pfeifer, J. H.', 'Way, B. M.'], 2007,
+    'Putting feelings into words: Affect labeling disrupts amygdala activity in response to affective stimuli', 'Psychological Science',
+    '18', '5', '421–428', '10.1111/j.1467-9280.2007.01916.x', 'empirical', 'https://pubmed.ncbi.nlm.nih.gov/17576282/'),
+  article('markus-nurius-possible-selves', ['Markus, H.', 'Nurius, P.'], 1986, 'Possible selves', 'American Psychologist',
+    '41', '9', '954–969', '10.1037/0003-066X.41.9.954', 'theory'),
+  article('mcadams-narrative-identity', ['McAdams, D. P.'], 2001, 'The psychology of life stories', 'Review of General Psychology',
+    '5', '2', '100–122', '10.1037/1089-2680.5.2.100', 'theory'),
+  article('neff-self-compassion', ['Neff, K. D.'], 2003,
+    'Self-compassion: An alternative conceptualization of a healthy attitude toward oneself', 'Self and Identity',
+    '2', '2', '85–101', '10.1080/15298860309032', 'theory'),
+  article('wood-authenticity', ['Wood, A. M.', 'Linley, P. A.', 'Maltby, J.', 'Baliousis, M.', 'Joseph, S.'], 2008,
+    'The authentic personality: A theoretical and empirical conceptualization and the development of the Authenticity Scale',
+    'Journal of Counseling Psychology', '55', '3', '385–399', '10.1037/0022-0167.55.3.385', 'empirical'),
+  article('wood-runger-habits', ['Wood, W.', 'Rünger, D.'], 2016, 'Psychology of habit', 'Annual Review of Psychology',
+    '67', undefined, '289–314', '10.1146/annurev-psych-122414-033417', 'review'),
+] satisfies AcademicReference[];
+
+export const beyondTheBoxFoundations = [
+  ['Narrative identity and authenticity', 'Narrative identity concerns how people organize experiences into life stories, and work on authenticity describes the role of outside influence in how people experience themselves', 'mcadams-narrative-identity', 'wood-authenticity'],
+  ['Life stories and context', 'Narrative identity theory looks at how people interpret past experiences in light of the present, a framework for tracing where a learned expectation took hold', 'mcadams-narrative-identity'],
+  ['Contingencies of self-worth and autonomy', 'Self-worth can become tied to particular roles or standards, and self-determination theory distinguishes volitional action from action shaped by pressure', 'crocker-wolfe-self-worth', 'deci-ryan-autonomy'],
+  ['The cognitive model', 'The cognitive model connects interpretations of a situation with emotional and behavioral responses, which informs the distinction between an observation and an interpretation', 'beck-cbt'],
+  ['Cognitive reappraisal', 'The cognitive therapy framework encourages examining evidence for interpretations and considering a more balanced alternative', 'beck-cbt'],
+  ['Self-compassion', 'Self-compassion emphasizes responding to difficulty with kindness and balanced awareness, an underpinning of the supportive reply exercise', 'neff-self-compassion'],
+  ['Values and committed action', 'Acceptance and commitment therapy treats values as qualities of action that can guide everyday choices, a framework for identifying values you want to practice', 'hayes-act'],
+  ['Values and autonomous choice', 'Values-guided action provides a way to consider competing priorities, and self-determination theory emphasizes making choices that feel personally endorsed', 'hayes-act', 'deci-ryan-autonomy'],
+  ['Small actions and perceived capability', 'Self-efficacy theory connects beliefs about capability with action in specific situations, which informs choosing a manageable priority. The life-area rating is a KMOYBOX reflection exercise', 'bandura-self-efficacy'],
+  ['Affect labeling', 'Affect labeling means putting feelings into words. Laboratory research examined responses to emotional stimuli during labeling, which provides context for practicing more precise emotion language', 'lieberman-affect-labeling'],
+  ['Interoception', 'Interoception concerns how people sense and interpret internal bodily signals, a framework for noticing sensations during the exercise', 'khalsa-interoception'],
+  ['Context and repeated behavior', 'Research on habitual behavior examines how repeated patterns relate to their contexts, which informs comparing the situations around repeated check-ins', 'wood-runger-habits'],
+  ['Autonomy and needs', 'Self-determination theory describes autonomy as a sense of volition, which provides a lens for identifying a need and deciding how to express it', 'deci-ryan-autonomy'],
+  ['Values-guided behavior and action planning', 'Values-guided work emphasizes actions a person can choose, and implementation intentions link a situation to a planned response', 'hayes-act', 'gollwitzer-intentions'],
+  ['Belonging and relatedness', 'Research on belonging and self-determination theory both describe close and supportive relationships as important to people, which informs reflecting on where you experience connection', 'baumeister-leary-belonging', 'deci-ryan-autonomy'],
+  ['Possible selves and self-efficacy', 'Possible selves are ideas about who a person might become, and self-efficacy theory considers confidence in specific behaviors. Both provide context for trying an alternative way of showing up', 'markus-nurius-possible-selves', 'bandura-self-efficacy'],
+  ['Relatedness and participation', 'Theories of belonging and relatedness provide a lens for choosing a small, personally meaningful opportunity to connect', 'baumeister-leary-belonging', 'deci-ryan-autonomy'],
+  ['Habit formation and cues', 'Habit research examines repetition in recurring contexts. Implementation intentions connect an anticipated cue to a specific action', 'wood-runger-habits', 'lally-habit-formation', 'gollwitzer-intentions'],
+  ['Future identity and possible selves', 'Possible selves describe what a person might become and can provide a framework for linking future images to choices in the present', 'markus-nurius-possible-selves'],
+  ['Narrative identity and values', 'Narrative identity and values-guided action offer frameworks for describing how past experience, current practice, and chosen directions fit together', 'mcadams-narrative-identity', 'hayes-act'],
+  ['Implementation intentions and ongoing practice', 'Implementation intentions specify a cue and an action, and a meta-analysis examined their role in goal pursuit. The KMOYBOX growth plan applies these ideas as an educational planning exercise', 'gollwitzer-intentions', 'gollwitzer-sheeran-meta'],
+] satisfies [string, string, ...string[]][];

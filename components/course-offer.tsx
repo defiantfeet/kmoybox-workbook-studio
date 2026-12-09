@@ -6,6 +6,7 @@ import { startWorkbookCheckout } from '../lib/payments/actions';
 import { CourseBanner, CourseCurriculum, coursePath, coursePercentage } from './course-learning';
 import { StudioForm } from './forms';
 import { Meter } from './studio';
+import { ReferencesLink } from './academic-references';
 import { CourseConversionEvent } from './course-conversion-events';
 
 export function CoursePrice({ offer }: { offer: CourseOffer }) {
@@ -34,6 +35,7 @@ export function CourseOfferLanding({ offer, signedIn }: { offer: CourseOffer; si
   return <div className="course-experience stack">
     <CourseConversionEvent slug={offer.slug} kind="landing_view" />
     <CourseBanner book={{ ...offer, sample: false }} cover>
+      <ReferencesLink slug={offer.slug} />
       <p>{offer.summary}</p>
       <p className="course-facts">{offer.course?.durationDays} days · {offer.lessons.length} lessons · About {Math.ceil(offer.lessons.reduce((sum, lesson) => sum + Number(lesson.minutes), 0) / 60)} hours · Self-paced</p>
       {offer.paid ? <CoursePrice offer={offer} /> : <p className="course-facts">Free course</p>}
