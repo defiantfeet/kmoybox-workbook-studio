@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { moduleAvailable } from '../becoming/content-catalog';
 import { publishedGrowthContent } from '../becoming/content-data';
 import { demo, supabase } from '../session';
+import { identityReflectionPhase, reflectionRatings } from './identity-reflection';
 import { changeDemoWorkbooks } from './demo-store';
 import { exerciseAnswers, hasExerciseResponse } from './exercise-schema';
 import { lessonActivities } from './course-tool-catalog';
@@ -21,11 +22,15 @@ export async function saveCourseExercise(target: z.infer<typeof context>, versio
   if (!parsed.success || !Number.isInteger(version) || version < 0 || version > 2147483646) return { status: 'invalid' };
   if (submission !== undefined && !z.uuid().safeParse(submission).success) return { status: 'invalid' };
   const { slug, lessonId, key, revision } = parsed.data;
+  const identityPhase = identityReflectionPhase(slug, key);
   if (demo) {
     return changeDemoWorkbooks(state => {
       const book = state.books.find(item => item.slug === slug);
       const lesson = state.modules.find(item => item.id === lessonId && item.workbook_slug === slug);
       if (!book?.course || book.course_visibility === 'archived' || book.course_visibility === 'unpublished' || !lesson?.published) {
+        return { status: 'unavailable' };
+      }
+      if (identityPhase === 'final' && !state.progress.some(record => record.module_id === lessonId && record.revision === revision && record.completed)) {
         return { status: 'unavailable' };
       }
       if (lesson.revision !== revision) return { status: 'changed' };
@@ -38,7 +43,7 @@ export async function saveCourseExercise(target: z.infer<typeof context>, versio
       const previous = attempts[index];
       const identical = previous && JSON.stringify(previous.answers) === JSON.stringify(answers);
       if (!identical && (previous?.version ?? 0) !== version) return { status: 'conflict' };
-      if (submission && !canSubmit(answers, activity)) return { status: 'invalid' };
+      if (submission && (!canSubmit(answers, activity) || (identityPhase && !reflectionRatings(answers)))) return { status: 'invalid' };
       const completed = Boolean(submission || (identical && previous.completed_revision === revision));
       const stamp = new Date().toISOString();
       const updated = {
@@ -88,10 +93,11 @@ export async function saveCourseExercise(target: z.infer<typeof context>, versio
   }
   const answers = exerciseAnswers(activity.fields, raw);
   if (!answers) return { status: 'invalid' };
-  if (submission && !canSubmit(answers, activity)) return { status: 'invalid' };
+  if (submission && (!canSubmit(answers, activity) || (identityPhase && !reflectionRatings(answers)))) return { status: 'invalid' };
   const args = { book_slug: slug, lesson: lessonId, instance: key, expected: version, content_revision: revision, response: answers };
   const saved = submission ? await client.rpc('submit_course_exercise', { ...args, submission })
     : await client.rpc('save_course_exercise', args);
+  if (saved.error?.code === '23514') return { status: 'invalid' };
   if (saved.error || !saved.data) return { status: 'error' };
   return saved.data as Result;
 }

@@ -670,3 +670,37 @@ fieldset.exercise-options { display: grid; gap: 10px; }
   .my-workbooks-link { gap: 4px; min-width: 0; }
   .my-workbooks-link svg { display: none; }
 }
+
+.identity-reflection-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+}
+.identity-reflection-totals dd {
+  margin: 0;
+}
+.identity-reflection-totals dd:first-of-type {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.identity-reflection-category {
+  gap: .4rem;
+}
+.identity-reflection-bar {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+}
+.identity-reflection-bar meter {
+  width: 100%;
+}
+.identity-reflection-bar meter::-webkit-meter-optimum-value {
+  background: var(--ink-rose);
+}
+.identity-reflection-bar meter::-moz-meter-bar {
+  background: var(--ink-rose);
+}
+.identity-reflection-bar:first-of-type meter {
+  opacity: .6;
+}

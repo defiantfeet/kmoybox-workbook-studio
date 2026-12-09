@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createWorkbook, importBeyondTheBox, publishModule } from '../lib/workbooks/actions';
+import { addIdentityReflectionToDraft, createWorkbook, importBeyondTheBox, publishModule } from '../lib/workbooks/actions';
 import { editorLibrary } from '../lib/workbooks/repository';
 import { ordered, slugSchema } from '../lib/workbooks/schema';
 import { StudioForm } from './forms';
@@ -10,6 +10,7 @@ import { demo } from '../lib/session';
 import { Heading } from './studio';
 import { courseBuilder } from '../lib/workbooks/course-builder-data';
 import { CourseBuilderControls, CourseOutline } from './course-builder';
+import { beyondTheBoxDraft } from '../lib/workbooks/course-draft';
 import { WorkbookEngine } from './workbook-engine';
 
 export async function ContentEditor({ query }: { query: { workbook?: string; module?: string; saved?: string; chapter?: string; preview?: string } }) {
@@ -27,6 +28,10 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
   const chapterTitles = [...new Set(drafts.map(item => item.content.chapter))];
   const chosenGroup = groups?.find(group => group.order === Number(query.chapter));
   const lastLesson = course ? drafts.filter(item => !chosenGroup || item.content.chapterOrder === chosenGroup.order).at(-1)?.content : undefined;
+  const configuredAssessment = book?.slug === 'beyond-the-box' && selected
+    ? beyondTheBoxDraft().drafts.find(item => item.id === selected.id)?.draft.courseLesson?.activities
+    : undefined;
+  const missingAssessment = configuredAssessment?.some(activity => !selected?.content.courseLesson?.activities?.some(item => item.id === activity.id));
   const archived = book?.course_visibility === 'archived';
   const base = book ? '/content-editor?workbook=' + slugSchema.parse(book.slug) : '/content-editor';
 
@@ -100,6 +105,9 @@ export async function ContentEditor({ query }: { query: { workbook?: string; mod
           <h2 id="module-editor-title">{course ? (selected ? 'Edit lesson' : 'Create a lesson') : (selected ? 'Edit module' : 'Create a module')}</h2>
           {query.saved === '1' && selected && <p role="status" className="feedback">Draft saved.</p>}
           <datalist id="workbook-chapters">{chapterTitles.map(title => <option key={title} value={title} />)}</datalist>
+          {selected?.edit_version && missingAssessment && <StudioForm action={addIdentityReflectionToDraft.bind(null, selected.id, selected.edit_version)}>
+            <button className="secondary">Add Identity Reflection to lesson draft</button>
+          </StudioForm>}
           <ModuleEditor key={(selected?.id ?? 'new') + ':' + (selected?.edit_version ?? 0)}
             course={!!course} groups={groups} slug={book.slug} id={selected?.id ?? null} version={selected?.edit_version ?? 0}
             initial={selected?.content ?? {

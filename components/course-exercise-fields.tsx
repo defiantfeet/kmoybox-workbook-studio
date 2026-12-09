@@ -27,8 +27,8 @@ function toggle(list: string[], id: string) {
 const emptyPlan: ExercisePlan = { goal: '', step: '', support: '', date: '' };
 const planLabels = { goal: 'My goal', step: 'My first step', support: 'Support or resources', date: 'Target date' } as const;
 
-function Field({ field, value, change, id }: {
-  field: ExerciseField; value?: ExerciseValue; change: (value?: ExerciseValue) => void; id: string;
+function Field({ field, value, change, id, ratingLabels }: {
+  field: ExerciseField; ratingLabels?: readonly string[]; value?: ExerciseValue; change: (value?: ExerciseValue) => void; id: string;
 }) {
   const text = typeof value === 'string' ? value : '';
   if (field.kind === 'short') return <label>{field.label}<input maxLength={500} value={text} onChange={event => change(event.target.value)} /></label>;
@@ -37,7 +37,7 @@ function Field({ field, value, change, id }: {
   if (field.kind === 'rating') return <label>{field.label}
     <select id={id} value={typeof value === 'number' ? value : ''} onChange={event => change(event.target.value ? Number(event.target.value) : undefined)}>
       <option value="">Choose a rating</option>
-      {Array.from({ length: field.max - field.min + 1 }, (_, i) => field.min + i).map(n => <option key={n}>{n}</option>)}
+      {Array.from({ length: field.max - field.min + 1 }, (_, i) => field.min + i).map(n => <option key={n} value={n}>{n}{ratingLabels?.[n - field.min] && ' · ' + ratingLabels[n - field.min]}</option>)}
     </select>
   </label>;
   if (field.kind === 'emotions') return <EmotionPicker value={strings(value)} onChange={change} showWheel />;
@@ -99,8 +99,8 @@ function Field({ field, value, change, id }: {
   return null;
 }
 
-export function ExerciseFields({ fields, answers, onChange, tool }: {
-  fields: ExerciseField[]; answers: ExerciseAnswers; onChange: (id: string, value?: ExerciseValue) => void; tool?: string;
+export function ExerciseFields({ fields, answers, onChange, tool, ratingLabels }: {
+  fields: ExerciseField[]; answers: ExerciseAnswers; onChange: (id: string, value?: ExerciseValue) => void; tool?: string; ratingLabels?: readonly string[];
 }) {
   const id = useId();
   const [selected, setSelected] = useState('');
@@ -117,7 +117,7 @@ export function ExerciseFields({ fields, answers, onChange, tool }: {
       setSelected(row);
       document.getElementById('rating-' + id + '-roles-' + row)?.querySelector('input')?.focus();
     }} />}
-    {fields.map(field => <Field key={field.id} field={field} value={answers[field.id]}
+    {fields.map(field => <Field key={field.id} field={field} ratingLabels={ratingLabels} value={answers[field.id]}
       id={'rating-' + id + '-' + field.id} change={value => onChange(field.id, value)} />)}
   </div>;
 }

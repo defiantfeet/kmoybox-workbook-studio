@@ -8,6 +8,7 @@ import { demo, supabase } from '../session';
 import { changeDemoWorkbooks, refreshDemoCourseCompletion } from './demo-store';
 import { publishedWorkbook, syncCourseReleases } from './repository';
 import { readAnswers, slugSchema } from './schema';
+import { identityReflectionHref, identityReflectionIds } from './identity-reflection';
 import { recordCourseVisit } from './course-visit';
 
 
@@ -15,7 +16,11 @@ export async function enrollCourse(slug: string): Promise<ActionState> {
   const workbook = await publishedWorkbook(slug);
   if (!workbook?.book.course || !await recordCourseVisit(slug, null, null)) return { error: true, message: 'This course is unavailable for enrollment.' };
   revalidatePath('/my-workbooks');
-  redirect('/workbooks/' + slug + '?module=' + workbook.modules[0].id);
+  const initial = workbook.modules[0];
+  if (slug === 'beyond-the-box' && initial.content.courseLesson?.activities?.some(item => item.id === identityReflectionIds.initial)) {
+    redirect(identityReflectionHref(initial.id, 'initial'));
+  }
+  redirect('/workbooks/' + slug + '?module=' + initial.id);
 }
 
 type Result = { status: 'saved'; version: number; completed: boolean; needsAnswers: boolean; completionChanged?: boolean }

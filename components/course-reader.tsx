@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { studioPath } from '../lib/studio-path';
 import type { publishedWorkbook } from '../lib/workbooks/repository';
 import type { CourseOutlineLesson } from '../lib/workbooks/course-learning';
+import { identityReflectionHref, identityReflectionIds, identityReflectionJournal, identityReflectionPhase } from '../lib/workbooks/identity-reflection';
 import { loadCourseExercises } from '../lib/workbooks/course-exercise-data';
 import { CourseExercise } from './course-exercise';
 import { GrowthContentContext } from './growth-content-context';
@@ -31,7 +32,8 @@ export function resumeCourse(workbook: Workbook, last?: string | null) {
 
 async function EmbeddedActivities({ workbook, lesson }: { workbook: Workbook; lesson: Workbook['modules'][number] }) {
   const items = await loadCourseExercises(workbook, lesson.id);
-  return <div className="stack">{items.map(item => <details key={item.scope} className="course-inline-activity">
+  return <div className="stack">{items.filter(item => !identityReflectionPhase(workbook.book.slug, item.activity.key)
+    && item.activity.key !== 'custom:' + identityReflectionJournal.id).map(item => <details key={item.scope} className="course-inline-activity">
     <summary>Practice {item.activity.title} here</summary>
     {item.available ? <GrowthContentContext items={item.resources}>
       <CourseExercise key={item.scope + '/' + lesson.revision}
@@ -56,6 +58,9 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
   const next = modules[index + 1];
   const lessonPath = path + '?module=';
   const completion = path + '?completion=1';
+  const identityActivities = book.slug === 'beyond-the-box' ? lesson.content.courseLesson?.activities : undefined;
+  const initialAssessment = identityActivities?.some(item => item.id === identityReflectionIds.initial) ? identityReflectionHref(lesson.id, 'initial') : undefined;
+  const finalAssessment = identityActivities?.some(item => item.id === identityReflectionIds.final) ? identityReflectionHref(lesson.id, 'final') : undefined;
   return <div className="course-experience stack">
     <div className="actions">
       <Link href="/my-workbooks" prefetch={false} className="text-button"><ArrowLeft size={16} aria-hidden /> My Workbooks</Link>
@@ -63,7 +68,7 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
     </div>
     <CourseBanner book={book}>
       <p>{done} of {required.length} {required.length === 1 ? 'lesson' : 'lessons'} complete{required.length !== outline.length && ' · Required lessons only'}</p>
-      <Meter label="Lesson completion" percent={coursePercentage(done, outline.length)} />
+      <Meter label="Lesson completion" percent={coursePercentage(done, required.length)} />
       <div className="actions">
         <a className="text-button" href="#module-title">Jump to lesson</a>
         <Link className="text-button" href={completion}>View course progress</Link>
@@ -76,14 +81,17 @@ export function CourseReader({ workbook, selected }: { workbook: Workbook; selec
         <p className="eyebrow">{unit.chapter} · Lesson {index + 1} of {outline.length}{unit.required === false && ' · Optional'}</p>
         <h2 id="module-title" tabIndex={-1}>{unit.title}</h2>
         <p className="muted">Your lesson and reflection responses are private.</p>
+        {initialAssessment && <Link className="secondary" href={initialAssessment}>Open optional initial assessment</Link>}
         <CourseLessonForm key={lesson.id + ':' + lesson.revision} slug={book.slug} lesson={lesson.id}
           revision={lesson.revision} version={lesson.writeVersion} initialComplete={lesson.completed}
           reflectionIds={lesson.content.blocks.flatMap(block => block.kind === 'reflection' && !block.guided ? [block.id] : [])}
-          nextHref={next ? lessonPath + next.id : completion}>
+          nextHref={next ? lessonPath + next.id : finalAssessment ?? completion}>
           <WorkbookBlocks content={lesson.content} answers={lesson.answers} activityHref={lessonPath + lesson.id + '&activity='}
+            excludeActivities={book.slug === 'beyond-the-box' ? [identityReflectionIds.initial, identityReflectionIds.final, identityReflectionJournal.id].map(id => 'custom:' + id) : []}
             embedded={<EmbeddedActivities workbook={workbook} lesson={lesson} />} />
         </CourseLessonForm>
         <div className="module-travel">
+          {finalAssessment && lesson.completed && <Link className="secondary" href={finalAssessment}>Open optional final assessment</Link>}
           {previous && <Link className="text-button" href={lessonPath + previous.id}><ArrowLeft size={15} aria-hidden /> Previous lesson</Link>}
           {next ? <Link className="text-button" href={lessonPath + next.id}>Next lesson <ArrowRight size={15} aria-hidden /></Link> :
             <Link className="text-button" href={completion}>View course progress <ArrowRight size={15} aria-hidden /></Link>}

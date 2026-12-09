@@ -5,11 +5,12 @@ import { lessonActivities } from '../lib/workbooks/course-tool-catalog';
 import { findModule } from '../lib/becoming/catalog';
 import type { AnswerValue, Block, ModuleContent } from '../lib/workbooks/schema';
 
-export function WorkbookBlocks({ content, answers = {}, activityHref, embedded }: {
+export function WorkbookBlocks({ content, answers = {}, activityHref, embedded, excludeActivities = [] }: {
   content: ModuleContent;
   answers?: Record<string, AnswerValue>;
   activityHref?: string;
   embedded?: ReactNode;
+  excludeActivities?: string[];
 }) {
   function renderBlock(block: Block) {
     const answer = answers[block.id];
@@ -60,7 +61,7 @@ export function WorkbookBlocks({ content, answers = {}, activityHref, embedded }
     </section>
     {tool && <section className="module-blocks">
       <h3>Apply</h3>
-      {activityHref ? lessonActivities(content).map(activity => <Link key={activity.key} className="text-button"
+      {activityHref ? lessonActivities(content).filter(activity => !excludeActivities.includes(activity.key)).map(activity => <Link key={activity.key} className="text-button"
         href={activityHref + encodeURIComponent(activity.key)}>Open {activity.title}</Link>) :
         <Link className="text-button" href={'/becoming/' + tool.slug} target="_blank" rel="noopener noreferrer">
           Open {tool.title} (new tab)

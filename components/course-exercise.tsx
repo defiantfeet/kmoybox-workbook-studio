@@ -1,16 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { identityReflectionScale, reflectionRatings, type IdentityReflectionPhase } from '../lib/workbooks/identity-reflection';
 import type { ExerciseAnswers, ExerciseField } from '../lib/workbooks/exercise-schema';
 import { ExerciseFields } from './course-exercise-fields';
 import { useExerciseAutosave } from './course-exercise-autosave';
 
-export function CourseExercise({ target, fields, initial, initialVersion, recoveryKey, tool, back, initialCompleted, initialAssessmentCount, assessment }: {
+export function CourseExercise({ target, fields, initial, initialVersion, recoveryKey, tool, back, initialCompleted, initialAssessmentCount, assessment, identityPhase, assessmentResultHref, retake }: {
   target: Parameters<typeof useExerciseAutosave>[0]['target']; fields: ExerciseField[]; initial: ExerciseAnswers;
-  initialVersion: number; recoveryKey?: string; tool?: string; back?: string; initialCompleted: boolean; initialAssessmentCount: number; assessment?: boolean;
+  initialVersion: number; recoveryKey?: string; tool?: string; back?: string; initialCompleted: boolean; initialAssessmentCount: number; assessment?: boolean; identityPhase?: IdentityReflectionPhase; assessmentResultHref?: string; retake?: boolean;
 }) {
   const autosave = useExerciseAutosave({ target, fields, initial, initialVersion, recoveryKey, initialCompleted, initialAssessmentCount });
-  const { status } = autosave;
+  const { status, assessmentCount } = autosave;
+  const router = useRouter();
+  const submitted = !!identityPhase && assessmentCount > initialAssessmentCount;
+  useEffect(() => {
+    if (!assessmentResultHref || !submitted) return;
+    if (retake) router.replace(assessmentResultHref);
+    else router.refresh();
+  }, [assessmentResultHref, retake, submitted, router]);
   const blocked = status === 'loading' || status === 'conflict' || status === 'changed' || status === 'unavailable';
   const messages = {
     loading: 'Checking for saved responses…', ready: initialVersion ? 'Saved responses loaded.' : 'Responses save as you work.',
@@ -26,21 +36,22 @@ export function CourseExercise({ target, fields, initial, initialVersion, recove
   return <section className="panel form-panel stack course-exercise" aria-label="Course exercise responses">
     <p role={error ? 'alert' : 'status'} className={error ? 'error' : 'muted'}>{messages[status]}</p>
     {autosave.recoveryError && <p className="muted">Browser recovery is unavailable. Keep this tab open until you see that responses are saved.</p>}
-    {autosave.completed && <p className="module-complete">{assessment ? 'Assessment submitted' : 'Exercise complete'}</p>}
+    {(!identityPhase || submitted) && autosave.completed && <p className="module-complete">{assessment ? 'Assessment submitted' : 'Exercise complete'}</p>}
     {assessment && <p>{autosave.assessmentCount} {autosave.assessmentCount === 1 ? 'attempt' : 'attempts'} submitted</p>}
-    <fieldset disabled={blocked}>
-      <ExerciseFields fields={fields} answers={autosave.answers} onChange={autosave.edit} tool={tool} />
+    <fieldset disabled={blocked || submitted}>
+      <ExerciseFields fields={fields} answers={autosave.answers} onChange={autosave.edit} tool={tool} ratingLabels={identityPhase ? identityReflectionScale : undefined} />
     </fieldset>
     <div className="actions">
-      <button className="primary" type="button" disabled={blocked || status === 'saving' || !autosave.draftAvailable}
+      <button className="primary" type="button" disabled={blocked || submitted || status === 'saving' || !autosave.draftAvailable}
         onClick={() => void autosave.save()}>{status === 'error' || status === 'login' ? 'Retry save' : 'Save now'}</button>
-      <button className="secondary" type="button" disabled={blocked || status === 'saving' || (!assessment && autosave.completed && !autosave.draftAvailable)}
+      <button className="secondary" type="button" disabled={blocked || submitted || status === 'saving' || (!!identityPhase && !reflectionRatings(autosave.answers)) || (!assessment && autosave.completed && !autosave.draftAvailable)}
         onClick={() => void autosave.save(true)}>{assessment ? 'Submit assessment' : 'Mark exercise complete'}</button>
+      {identityPhase && !submitted && !reflectionRatings(autosave.answers) && <p className="muted">Select a response for all ten statements to submit.</p>}
       {autosave.draftAvailable && error && <button type="button" className="secondary" onClick={autosave.downloadDraft}>Download unsaved copy</button>}
       {autosave.hasConflictedRecovery && <button type="button" className="secondary" onClick={autosave.discardRecovered}>Keep saved version</button>}
       {status === 'conflict' && !autosave.hasConflictedRecovery && <button type="button" className="secondary"
         onClick={() => window.location.reload()}>Reload saved responses</button>}
-      {back && <Link className="secondary" href={back} onClick={() => void autosave.save()}>Return to lesson</Link>}
+      {back && <Link className="secondary" href={back} onClick={() => void autosave.save()}>{identityPhase && !submitted ? 'Skip for now' : 'Return to lesson'}</Link>}
     </div>
   </section>;
 }

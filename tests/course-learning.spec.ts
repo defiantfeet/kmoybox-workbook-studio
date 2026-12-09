@@ -28,6 +28,7 @@ test('enrolls, autosaves reflection, embeds a Growth tool and resumes a visit wi
   await page.keyboard.press('Enter');
   await expect(curriculum.locator('details').nth(1)).toHaveAttribute('open', '');
   await page.getByRole('button', { name: 'Enroll in course' }).click();
+  await page.getByRole('link', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(course + '?module=' + first);
   const reader = page.getByRole('region', { name: 'The Labels We Carry' });
   for (const title of ['Learn', 'Explore', 'Apply', 'Reflect', 'Act', 'Affirm']) {

@@ -136,3 +136,40 @@ export const beyondTheBox = {
     ]],
   ] satisfies [string, Lesson[]][],
 };
+
+export const beyondTheBoxIdentityReflection = {
+  statements: [
+    'I can distinguish my personal desires from external expectations.',
+    'I understand which values are important to me.',
+    'I recognize my recurring limiting beliefs.',
+    'I feel comfortable expressing my preferences.',
+    'I can communicate my personal boundaries.',
+    'I can recognize when I am behaving primarily to gain approval.',
+    'I respond to my mistakes constructively.',
+    'I feel capable of making thoughtful decisions.',
+    'My daily behaviors reflect my personal values.',
+    'I allow myself to change and develop.',
+  ],
+  scale: ['Strongly disagree', 'Disagree', 'Neither agree nor disagree', 'Agree', 'Strongly agree'],
+  categories: [
+    { title: 'Identity Awareness', questions: [1, 2, 3, 6] },
+    { title: 'Personal Autonomy', questions: [4, 5, 8] },
+    { title: 'Growth and Integration', questions: [7, 9, 10] },
+  ],
+  scoring: {
+    minimum: 10,
+    maximum: 50,
+    overallAverage: 'Divide the total score by 10.',
+    categoryAverage: 'Divide the sum of category responses by the number of statements in that category.',
+    individualChange: 'Subtract the initial response from the final response.',
+    overallChange: 'Subtract the initial total from the final total.',
+  },
+  prompts: [
+    'Which areas of my identity have become clearer?',
+    'Which responses changed the most, and why?',
+    'What have I learned about my personal values and boundaries?',
+    'Which areas would I like to continue exploring?',
+    'What will I carry forward into my 90-day personal growth plan?',
+  ],
+  disclaimer: 'The KMOYBOX Identity Reflection Assessment is an original educational self-reflection tool. It is not a clinically validated psychological assessment, diagnostic instrument or measure of treatment effectiveness. Results are intended for personal reflection only. Changes in scores do not necessarily indicate psychological improvement or deterioration.',
+};

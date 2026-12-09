@@ -12,6 +12,7 @@ import { ContentEditor } from '../../components/content-editor';
 import { CourseExercisePage } from '../../components/course-exercise-page';
 import { CourseCompletion, CourseLanding, MyWorkbooks, coursePath } from '../../components/course-learning';
 import { CourseReader, outlineFor, resumeCourse } from '../../components/course-reader';
+import { identityReflectionHref, identityReflectionIds } from '../../lib/workbooks/identity-reflection';
 import { courseOutline, learningProgress } from '../../lib/workbooks/course-learning';
 import { WorkbookEngine } from '../../components/workbook-engine';
 import { canEditWorkbooks, completedEngineCounts, publishedWorkbook, workbookLibrary } from '../../lib/workbooks/repository';
@@ -22,7 +23,7 @@ import { demo, supabase } from '../../lib/session';
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; activity?: string; overview?: string; completion?: string; learn?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string }>;
+  searchParams: Promise<{ confirmation?: string; reset?: string; deleted?: string; reflection?: string; workbook?: string; module?: string; activity?: string; retake?: string; overview?: string; completion?: string; learn?: string; saved?: string; chapter?: string; preview?: string; attach?: string; checkout?: string }>;
 }) {
   const { section = [] } = await params;
   const [current = 'dashboard', slug] = section;
@@ -61,11 +62,18 @@ export default async function Page({ params, searchParams }: {
       if (!outline.length) notFound();
       course = <CourseLanding book={offer} outline={outline} enrolled={enrolled} />;
     } else if (query.activity) {
-      course = <CourseExercisePage workbook={engineBook} lessonId={query.module} activityKey={query.activity} />;
+      course = <CourseExercisePage workbook={engineBook} lessonId={query.module} activityKey={query.activity} retake={query.retake === '1'} />;
     } else {
       const resume = resumeCourse(engineBook, enrolled?.last_lesson_id);
-      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} completedAt={enrolled?.completed_at} />;
+      const finalLesson = engineBook.modules.at(-1);
+      const initialLesson = engineBook.modules[0];
+      const hasInitialReflection = slug === 'beyond-the-box' && initialLesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionIds.initial);
+      const finalAssessment = slug === 'beyond-the-box' && finalLesson?.completed
+        && finalLesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionIds.final)
+        ? identityReflectionHref(finalLesson.id, 'final') : undefined;
+      if (query.completion === '1') course = <CourseCompletion book={engineBook.book} lessons={outlineFor(engineBook)} resume={resume.id} completedAt={enrolled?.completed_at} finalAssessment={finalAssessment} />;
       else if (query.module) course = <CourseReader workbook={engineBook} selected={query.module} />;
+      else if (hasInitialReflection && !enrolled?.last_lesson_id) redirect(identityReflectionHref(initialLesson.id, 'initial'));
       else redirect(coursePath(offer.slug) + '?module=' + resume.id);
     }
   }

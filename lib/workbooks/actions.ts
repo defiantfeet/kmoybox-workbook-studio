@@ -6,7 +6,7 @@ import type { ActionState } from '../actions';
 import { account, demoSnapshot } from '../data';
 import { demo } from '../session';
 import { changeDemoWorkbooks } from './demo-store';
-import { editorAccess, publishedWorkbook } from './repository';
+import { editorAccess, editorLibrary, publishedWorkbook } from './repository';
 import { beyondTheBoxDraft } from './course-draft';
 import { courseSchema, moduleSchema, readAnswers, workbookSchema, type ModuleContent, type ModuleProgress } from './schema';
 
@@ -153,4 +153,18 @@ export async function importBeyondTheBox(): Promise<ActionState> {
   if (!result.data) return error('This workbook URL is already in use.');
   revalidatePath('/content-editor');
   redirect('/content-editor?workbook=' + book.slug);
+}
+
+export async function addIdentityReflectionToDraft(id: string, version: number): Promise<ActionState> {
+  const { book, drafts } = beyondTheBoxDraft();
+  const supplied = drafts.find(item => item.id === id)?.draft.courseLesson?.activities;
+  if (!supplied?.length) return error('This lesson has no Identity Reflection materials.');
+  const { books, modules } = await editorLibrary(book.slug);
+  const target = books.find(item => item.slug === book.slug);
+  const lesson = modules.find(item => item.id === id && item.workbook_slug === book.slug && item.edit_version === version);
+  if (!target?.course || target.course_visibility === 'archived' || !lesson?.draft?.courseLesson) return error(invalidVersion);
+  const courseLesson = lesson.draft.courseLesson;
+  const activities = [...(courseLesson.activities ?? [])];
+  for (const activity of supplied) if (!activities.some(item => item.id === activity.id)) activities.push(activity);
+  return saveModuleDraft(book.slug, id, version, { ...lesson.draft, courseLesson: { ...courseLesson, activities } });
 }

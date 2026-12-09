@@ -90,7 +90,7 @@ export function CourseLanding({ book, outline, enrolled }: {
   </div>;
 }
 
-export function CourseCompletion({ book, lessons, resume, completedAt }: { book: WorkbookRecord; lessons: CourseOutlineLesson[]; resume: string; completedAt?: string | null }) {
+export function CourseCompletion({ book, lessons, resume, completedAt, finalAssessment }: { book: WorkbookRecord; lessons: CourseOutlineLesson[]; resume: string; completedAt?: string | null; finalAssessment?: string }) {
   const required = lessons.filter(item => item.required !== false);
   const finished = required.filter(item => item.completed).length;
   const complete = required.length > 0 && finished === required.length;
@@ -104,6 +104,10 @@ export function CourseCompletion({ book, lessons, resume, completedAt }: { book:
       {complete && completedAt && <p>Completed <time dateTime={completedAt}>{completionDate.format(new Date(completedAt))}</time></p>}
       <Link className="primary" href={path + '?module=' + resume}>{complete ? 'Revisit your lessons' : 'Continue learning'} <ArrowRight size={16} aria-hidden /></Link>
     </CourseBanner>
+    {finalAssessment && <section className="panel form-panel stack">
+      <h3>Your Identity Reflection</h3>
+      <Link className="secondary" href={finalAssessment}>Open optional final assessment</Link>
+    </section>}
     <CourseCurriculum lessons={lessons} progress path={path} />
   </div>;
 }

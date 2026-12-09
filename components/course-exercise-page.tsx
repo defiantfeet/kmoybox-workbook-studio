@@ -5,24 +5,53 @@ import { CourseExercise } from './course-exercise';
 import { GrowthContentContext } from './growth-content-context';
 import { GrowthContentLibrary } from './growth-content-copy';
 import { loadCourseExercise } from '../lib/workbooks/course-exercise-data';
+import { beyondTheBoxIdentityReflection } from '../content/beyond-the-box';
+import { identityReflectionHref, identityReflectionJournal, identityReflectionNotice, identityReflectionPhase, reflectionRatings } from '../lib/workbooks/identity-reflection';
+import { loadIdentityReflection } from '../lib/workbooks/identity-reflection-data';
+import { IdentityReflectionResults } from './identity-reflection-results';
 import type { publishedWorkbook } from '../lib/workbooks/repository';
 
-export async function CourseExercisePage({ workbook, lessonId, activityKey }: {
-  workbook: NonNullable<Awaited<ReturnType<typeof publishedWorkbook>>>; lessonId?: string; activityKey: string;
+export async function CourseExercisePage({ workbook, lessonId, activityKey, retake }: {
+  workbook: NonNullable<Awaited<ReturnType<typeof publishedWorkbook>>>; lessonId?: string; activityKey: string; retake?: boolean;
 }) {
   const { lesson, activity, available, resources, version, initial, scope, recoveryKey, completed, assessmentCount } = await loadCourseExercise(workbook, lessonId, activityKey);
   const slug = workbook.book.slug;
-  const back = '/workbooks/' + slug + '?module=' + lesson.id;
-  return <div className="stack">
-    <Link className="text-button back" href={back}><ArrowLeft size={16} aria-hidden /> Back to {lesson.content.title}</Link>
-    <p className="eyebrow">{workbook.book.title} · {lesson.content.title}</p>
+  const lessonHref = '/workbooks/' + slug + '?module=' + lesson.id;
+  const identityPhase = identityReflectionPhase(slug, activity.key);
+  const back = identityPhase === 'final' ? '/workbooks/' + slug + '?completion=1' : lessonHref;
+  const resultHref = identityPhase ? identityReflectionHref(lesson.id, identityPhase) : undefined;
+  if (identityPhase === 'final' && !lesson.completed) return <div className="stack">
+    <Heading title={activity.title} subtitle="This optional reflection is available after Day 21." />
+    <Link className="secondary" href={lessonHref}>Return to Day 21</Link>
+  </div>;
+  const comparison = identityPhase ? await loadIdentityReflection() : undefined;
+  const submitted = identityPhase && comparison?.[identityPhase];
+  const previous = identityPhase === 'initial' ? comparison?.latestInitial : comparison?.final;
+  const formAnswers = retake && previous && JSON.stringify(reflectionRatings(initial)) === JSON.stringify(previous) ? {} : initial;
+  const journalKey = 'custom:' + identityReflectionJournal.id;
+  const journal = identityPhase === 'final' && submitted && lesson.content.courseLesson?.activities?.some(item => item.id === identityReflectionJournal.id)
+    ? await loadCourseExercise(workbook, lesson.id, journalKey) : undefined;
+  return <div className={identityPhase ? "course-experience stack" : "stack"}>
+    <Link className="text-button back" href={back}><ArrowLeft size={16} aria-hidden /> {identityPhase === 'initial' ? 'Continue to Day 1' : identityPhase === 'final' ? 'View course progress' : 'Back to ' + lesson.content.title}</Link>
+    <p className="eyebrow">{workbook.book.title} · {identityPhase === 'initial' ? 'Before Day 1' : identityPhase === 'final' ? 'After Day 21' : lesson.content.title}</p>
     <Heading title={activity.title} subtitle={activity.instructions ?? 'Course exercise'} />
-    {available ? <GrowthContentContext items={resources}>
-      <CourseExercise key={scope + '/' + lesson.revision}
+    {identityPhase && <p className="muted">{identityReflectionNotice} {beyondTheBoxIdentityReflection.disclaimer}</p>}
+    {comparison && (comparison.initial || comparison.final) && <IdentityReflectionResults initial={comparison.initial} final={comparison.final} />}
+    {submitted && !retake ? <div className="actions">
+      <Link className="secondary" href={resultHref + '&retake=1'}>Take another {identityPhase} reflection</Link>
+    </div> : available ? <GrowthContentContext items={resources}>
+      <CourseExercise key={scope + '/' + lesson.revision + '/' + (retake ? assessmentCount : 'first')}
         target={{ slug, lessonId: lesson.id, key: activity.key, revision: lesson.revision }}
-        fields={activity.fields} initial={initial} initialVersion={version} recoveryKey={recoveryKey}
-        tool={activity.tool} back={back} assessment={activity.assessment} initialCompleted={completed} initialAssessmentCount={assessmentCount} />
+        fields={activity.fields} initial={formAnswers} initialVersion={version} recoveryKey={recoveryKey}
+        tool={activity.tool} back={back} identityPhase={identityPhase} assessmentResultHref={resultHref} retake={retake}
+        assessment={activity.assessment} initialCompleted={completed} initialAssessmentCount={assessmentCount} />
       <GrowthContentLibrary items={resources} />
     </GrowthContentContext> : <p className="panel form-panel">This growth tool is currently unavailable. Saved responses remain in your personal data export.</p>}
+    {journal && <section className="stack" aria-label={journal.activity.title}>
+      <h3>{journal.activity.title}</h3>
+      <CourseExercise key={journal.scope} target={{ slug, lessonId: lesson.id, key: journalKey, revision: lesson.revision }}
+        fields={journal.activity.fields} initial={journal.initial} initialVersion={journal.version} recoveryKey={journal.recoveryKey}
+        initialCompleted={journal.completed} initialAssessmentCount={0} />
+    </section>}
   </div>;
 }

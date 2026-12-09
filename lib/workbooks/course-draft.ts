@@ -1,4 +1,5 @@
 import { courseOutlineValid, courseSchema, moduleSchema, workbookSchema } from './schema';
+import { identityReflectionActivity, identityReflectionJournal } from './identity-reflection';
 import { beyondTheBox } from '../../content/beyond-the-box';
 
 export function beyondTheBoxDraft() {
@@ -12,9 +13,12 @@ export function beyondTheBoxDraft() {
       const position = chapterIndex * 100 + lessonIndex;
       // These IDs remain stable when copy or ordering changes in the editor.
       const id = (block: number) => 'b7b00100-62d9-46ba-a8fd-' + String(position * 10 + block).padStart(12, '0');
+      const first = chapterIndex === 0 && lessonIndex === 0;
+      const last = chapterIndex === beyondTheBox.modules.length - 1 && lessonIndex === lessons.length - 1;
+      const assessment = first || last ? identityReflectionActivity(first ? 'initial' : 'final') : undefined;
       const content = moduleSchema.parse({
         format: 1, title, chapter, chapterOrder: chapterIndex + 1, order: lessonIndex + 1,
-        courseLesson: { objective, durationMinutes, growthTool, affirmation },
+        courseLesson: { objective, durationMinutes, growthTool, affirmation, ...(assessment && { activities: last ? [assessment, identityReflectionJournal] : [assessment] }) },
         blocks: [
           { id: id(1), kind: 'lesson', body },
           { id: id(2), kind: 'reflection', prompt: guided, guided: true },
