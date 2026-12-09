@@ -41,9 +41,9 @@ export function LockedWorkbook({ book }: { book: WorkbookOffer }) {
       <p className="locked"><LockKeyhole size={16} aria-hidden /> Purchase required</p>
       <h2 className="workbook-price">{offerPrice(book)}</h2>
       {book.amount != null && <>
-        <p>Stripe Test Checkout uses test payment details. Your workbook unlocks after Stripe confirms the payment.</p>
+        <p>Your workbook unlocks after Stripe confirms payment.</p>
         <StudioForm action={startWorkbookCheckout.bind(null, book.slug)} className="stack">
-          <button className="primary">Buy with Stripe Test Checkout</button>
+          <button className="primary">Continue to Stripe Checkout</button>
         </StudioForm>
       </>}
       <Link className="text-button" href="/purchases">View purchase history</Link>
@@ -58,7 +58,7 @@ const labels = {
 
 export function Purchases({ rows, returned }: { rows: Awaited<ReturnType<typeof purchaseHistory>>; returned: boolean }) {
   return <>
-    <Heading title="Purchase history" subtitle="Your Stripe test purchases and their current access status." />
+    <Heading title="Purchase history" subtitle="Your Stripe purchases and their current access status." />
     {returned && <div className="panel form-panel">
       <p>Returned from Checkout. Access updates when Stripe confirms your payment.</p>
       <a className="text-button" href={studioPath('/purchases')}>Refresh purchase history</a>

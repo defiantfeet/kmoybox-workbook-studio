@@ -58,15 +58,15 @@ test('all assigned Growth tools render and save a private answer on a phone', as
       const route = customer + '?module=' + lesson.id;
       await page.goto(route + '&activity=' + encodeURIComponent(activity.key));
       await expect(page.getByRole('heading', { name: activity.title, exact: true })).toBeVisible();
-      await expect(page.getByRole('status')).toHaveText('Responses save as you work.');
+      await expect(page.getByText('Responses save as you work.', { exact: true })).toBeVisible();
       const field = activity.fields.find(item => item.kind === 'short' || item.kind === 'journal');
       expect(field).toBeDefined();
       const input = page.getByRole('textbox', { name: field!.label, exact: true });
       const answer = 'QA synthetic ' + slug;
       await input.fill(answer);
-      await expect(page.getByRole('status')).toHaveText('Responses saved.');
+      await expect(page.getByText('Responses saved.', { exact: true })).toBeVisible();
       await page.reload();
-      await expect(page.getByRole('status')).toHaveText('Saved responses loaded.');
+      await expect(page.getByText('Saved responses loaded.', { exact: true })).toBeVisible();
       await expect(input).toHaveValue(answer);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
       await page.getByRole('link', { name: 'Return to lesson', exact: true }).click();

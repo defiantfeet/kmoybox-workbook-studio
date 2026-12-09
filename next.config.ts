@@ -12,7 +12,8 @@ const config: NextConfig = {
   devIndicators: false,
   // Development logs can include private responses and one-time authentication links.
   logging: { serverFunctions: false, incomingRequests: false },
-  allowedDevOrigins: ['127.0.0.1'],
+  allowedDevOrigins: ['127.0.0.1', ...(process.env.STUDIO_PREVIEW_HOST ? [process.env.STUDIO_PREVIEW_HOST] : [])],
+  ...((build === '1' || build === 'auth') && { experimental: { turbopackFileSystemCacheForDev: false } }),
 };
 
 export default config;

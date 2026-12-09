@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import Stripe from 'stripe';
-import { paymentEvent, verifyStripeTestEvent } from '../lib/payments/events';
+import { paymentEvent, verifyStripeEvent } from '../lib/payments/events';
 
 const stripe = new Stripe('sk_test_signature_fixture');
 const secret = 'whsec_synthetic_workbook_test';
@@ -22,10 +22,10 @@ const intent = {
 test('verifies the Stripe signature against the raw request and rejects live mode', () => {
   const payload = JSON.stringify(checkoutEvent());
   const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
-  expect(verifyStripeTestEvent(stripe, payload, header, secret).id).toBe('evt_synthetic');
-  expect(() => verifyStripeTestEvent(stripe, payload.replace('1200', '1000'), header, secret)).toThrow();
+  expect(verifyStripeEvent(stripe, payload, header, secret).id).toBe('evt_synthetic');
+  expect(() => verifyStripeEvent(stripe, payload.replace('1200', '1000'), header, secret)).toThrow();
   const live = JSON.stringify(checkoutEvent({}, true));
-  expect(() => verifyStripeTestEvent(stripe, live, stripe.webhooks.generateTestHeaderString({ payload: live, secret }), secret)).toThrow();
+  expect(() => verifyStripeEvent(stripe, live, stripe.webhooks.generateTestHeaderString({ payload: live, secret }), secret)).toThrow();
 });
 
 test('requires paid and matching Stripe objects and counts only successful refunds', async () => {
@@ -43,4 +43,18 @@ test('requires paid and matching Stripe objects and counts only successful refun
   });
   const refund = { id: 'evt_refund', type: 'refund.updated', livemode: false, data: { object: { payment_intent: 'pi_sample' } } } as unknown as Stripe.Event;
   await expect(paymentEvent(refund, lookup)).resolves.toMatchObject({ payment_state: 'refund', refund_total: 200 });
+});
+
+test('live fulfillment requires live signed events, sessions and payment intents', async () => {
+  const event = checkoutEvent({ id: 'cs_live_sample', livemode: true }, true);
+  const payload = JSON.stringify(event);
+  const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
+  expect(verifyStripeEvent(stripe, payload, header, secret, true).id).toBe(event.id);
+  const lookup = {
+    payment: async () => ({ ...intent, livemode: true }),
+    refunds: async function* () {},
+  };
+  await expect(paymentEvent(event, lookup, true)).resolves.toMatchObject({ payment_state: 'paid' });
+  await expect(paymentEvent(checkoutEvent(), lookup, true)).resolves.toBeNull();
+  await expect(paymentEvent(event, { ...lookup, payment: async () => intent }, true)).resolves.toBeNull();
 });

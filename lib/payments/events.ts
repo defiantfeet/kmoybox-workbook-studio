@@ -1,9 +1,9 @@
 import type Stripe from 'stripe';
 import { z } from 'zod';
 
-export function verifyStripeTestEvent(stripe: Stripe, body: string, signature: string, secret: string): Stripe.Event {
+export function verifyStripeEvent(stripe: Stripe, body: string, signature: string, secret: string, live = false): Stripe.Event {
   const event = stripe.webhooks.constructEvent(body, signature, secret);
-  if (event.livemode !== false) throw new Error('Expected a Stripe test event.');
+  if (event.livemode !== live) throw new Error('Stripe event mode mismatch.');
   return event;
 }
 
@@ -24,8 +24,9 @@ export async function paymentEvent(
     payment(id: string): Promise<Pick<Stripe.PaymentIntent, 'id' | 'livemode' | 'status' | 'amount_received' | 'currency' | 'metadata'>>;
     refunds(id: string): AsyncIterable<Pick<Stripe.Refund, 'status' | 'amount'>>;
   },
+  live = false,
 ): Promise<PaymentEvent | null> {
-  if (event.livemode !== false) return null;
+  if (event.livemode !== live) return null;
   let session: Stripe.Checkout.Session | undefined;
   let payment: string | undefined;
   let state: PaymentEvent['payment_state'];
@@ -36,7 +37,7 @@ export async function paymentEvent(
     case 'checkout.session.async_payment_failed':
     case 'checkout.session.expired': {
       session = event.data.object;
-      if (session.livemode !== false || session.mode !== 'payment' || !session.id.startsWith('cs_test_')) return null;
+      if (session.livemode !== live || session.mode !== 'payment' || !session.id.startsWith(live ? 'cs_live_' : 'cs_test_')) return null;
       if (!purchaseId.safeParse(session.metadata?.studio_purchase_id).success) return null;
       payment = referenceId(session.payment_intent);
       if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
@@ -63,7 +64,7 @@ export async function paymentEvent(
   if (!payment) return null;
   const intent = await lookup.payment(payment);
   const id = purchaseId.safeParse(intent.metadata.studio_purchase_id);
-  if (!id.success || intent.livemode !== false || intent.status !== 'succeeded' || intent.id !== payment) return null;
+  if (!id.success || intent.livemode !== live || intent.status !== 'succeeded' || intent.id !== payment) return null;
   if (session && (session.metadata?.studio_purchase_id !== id.data
     || session.amount_total !== intent.amount_received || session.currency !== intent.currency)) return null;
 

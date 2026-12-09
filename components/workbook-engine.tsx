@@ -7,6 +7,7 @@ import type { publishedWorkbook } from '../lib/workbooks/repository';
 import { StudioForm } from './forms';
 import { Heading, Meter } from './studio';
 import { CourseCover } from './course-cover';
+import { FoundationReading, ReferencesLink } from './academic-references';
 import { WorkbookBlocks } from './workbook-blocks';
 
 type Workbook = NonNullable<Awaited<ReturnType<typeof publishedWorkbook>>>;
@@ -40,10 +41,13 @@ export function WorkbookEngine({ workbook, selected, previewHref }: { workbook: 
     <div className="panel progress-row">
       <p>{finished} of {modules.length} {unit === 'lesson' ? 'lessons' : 'modules'} complete</p>
       <Meter label={course ? 'Lesson completion' : 'Module completion'} percent={Math.round(finished / modules.length * 100)} />
-      {!previewHref && <a className="text-button" href={studioPath('/workbook-pdf/' + book.slug)}><Download size={16} aria-hidden /> Download my responses (PDF)</a>}
+      {!previewHref && workbook.fullAccess && book.slug === 'holiday-boundaries-toolkit' &&
+        <a className="text-button" href={studioPath('/workbook-pdf/' + book.slug + '?edition=print')}>Download printable toolkit (PDF)</a>}
+      {!previewHref && <a className="text-button"  href={studioPath('/workbook-pdf/' + book.slug)}><Download size={16} aria-hidden /> Download my responses (PDF)</a>}
     </div>
     <div className="module-layout">
       <nav className="panel module-outline" aria-label={course ? 'Course modules' : 'Workbook chapters'}>
+        {course && <ReferencesLink slug={book.slug} preview={Boolean(previewHref)} />}
         {Array.from(chapterGroups, ([chapter, entries]) => <div key={chapter}>
           <h2>{entries[0].content.chapter}</h2>
           {course && <p className="muted">{entries.filter(item => item.completed).length} of {entries.length} lessons complete</p>}
@@ -63,6 +67,8 @@ export function WorkbookEngine({ workbook, selected, previewHref }: { workbook: 
             <button type="submit" className="primary" name="intent" value="complete">{active.completed ? 'Save and keep complete' : 'Complete ' + unit}</button>
           </div>
         </StudioForm>}
+        {active.content.courseLesson?.foundations?.length ? <FoundationReading foundations={active.content.courseLesson.foundations}
+          slug={book.slug} preview={Boolean(previewHref)} /> : null}
         <div className="module-travel">
           {previous && <Link className="text-button" href={href + previous.id}><ArrowLeft size={15} aria-hidden /> Previous {unit}</Link>}
           {next && <Link className="text-button" href={href + next.id}>Next {unit} <ArrowRight size={15} aria-hidden /></Link>}

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { account } from '../../../lib/data';
 import PDFDocument from 'pdfkit';
 import { publishedWorkbook } from '../../../lib/workbooks/repository';
 
@@ -11,6 +12,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 64) return new Response(null, { status: 404 });
   const workbook = await publishedWorkbook(slug);
   if (!workbook) return new Response(null, { status: 404 });
+  if (new URL(_request.url).searchParams.get('edition') === 'print') {
+    if (!workbook.fullAccess) return new Response(null, { status: 404 });
+    const { client } = await account();
+    const { data, error } = await client.from('workbook_print_editions').select('pdf_base64').eq('workbook_slug', slug).maybeSingle();
+    if (error || !data) return new Response(null, { status: 404 });
+    return new Response(new Uint8Array(Buffer.from(data.pdf_base64, 'base64')), { headers: {
+      'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="' + slug + '.pdf"',
+      'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+    } });
+  }
   const { book, modules } = workbook;
   const doc = new PDFDocument({ size: 'LETTER', margin: 58, info: { Title: book.title + ' — My responses' } });
   doc.font(readFileSync(join(process.cwd(), 'assets/fonts/noto-sans-latin.woff')));
